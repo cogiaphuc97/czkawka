@@ -2319,9 +2319,16 @@ version = "12.0.2"
 dependencies = [
  "czkawka_core",
  "gpui-kit",
+ "home",
+ "i18n-embed",
+ "i18n-embed-fl",
  "image",
  "log",
+ "num_enum",
  "rayon",
+ "rust-embed",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
