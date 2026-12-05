@@ -32,7 +32,7 @@ fn tree_root(name: &str) -> PathBuf {
 }
 
 /// The core allows the configuration path to be set once per process.
-fn set_config_path_once() {
+pub(super) fn set_config_path_once() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         set_config_cache_path("Czkawka", "czkawka_gpui_test");

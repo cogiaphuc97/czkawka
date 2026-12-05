@@ -135,6 +135,41 @@ mod tests {
     }
 
     #[test]
+    fn the_settings_of_every_list_tool_survive_a_round_trip() {
+        let path = temp_file("list-tools");
+        cleanup(&path);
+        let original = SettingsCustom {
+            biggest_files_sub_method: "smallest".into(),
+            biggest_files_sub_number_of_files: 7,
+            empty_files_sub_zero_byte_content: true,
+            empty_files_sub_non_printable_content: true,
+            broken_files_sub_pdf: false,
+            broken_files_sub_audio: false,
+            broken_files_sub_image: false,
+            broken_files_sub_archive: false,
+            broken_files_sub_video_ffprobe: true,
+            broken_files_sub_video_ffmpeg: true,
+            broken_files_sub_font: false,
+            broken_files_sub_markup: false,
+            bad_names_sub_uppercase_extension: false,
+            bad_names_sub_emoji_used: true,
+            bad_names_sub_space_at_start_end: true,
+            bad_names_sub_non_ascii: true,
+            bad_names_sub_restricted_charset_enabled: true,
+            bad_names_sub_restricted_charset: vec!['a', '0'],
+            bad_names_sub_remove_duplicated: true,
+            ..SettingsCustom::default()
+        };
+
+        save_data_to_file(Some(path.clone()), &original).unwrap();
+        let loaded: SettingsCustom = load_data_from_file(Some(path.clone())).unwrap();
+
+        let as_json = |value: &SettingsCustom| serde_json::to_string(value).unwrap();
+        assert_eq!(as_json(&loaded), as_json(&original));
+        cleanup(&path);
+    }
+
+    #[test]
     fn base_settings_round_trip_through_a_file() {
         let path = temp_file("base");
         cleanup(&path);

@@ -17,7 +17,14 @@ fn main() {
         let base_settings = czkawka_gpui::settings::store::load_base_settings();
         let preset = czkawka_gpui::settings::store::load_preset(0);
         let preset = settings_for_screenshot_run(preset);
-        let shell = czkawka_gpui::shell::Shell::new(preset);
+        let mut shell = czkawka_gpui::shell::Shell::new(preset);
+        // A headless screenshot run names the tab to open with its title key, like
+        // CZKAWKA_GPUI_TAB=tool_bad_names.
+        if let Ok(key) = std::env::var("CZKAWKA_GPUI_TAB")
+            && let Some(tab) = czkawka_gpui::tabs::ALL_TABS.iter().find(|tab| czkawka_gpui::shell::tab_title_key(**tab) == key)
+        {
+            shell.select_tab(*tab);
+        }
         let window_options = window_options_from_environment().unwrap_or_default();
         open_window(window_options, cx, |window, cx| {
             window.set_rem_size(px(czkawka_gpui::theme::REM_SIZE));

@@ -4,9 +4,12 @@
 //! over a channel; the UI drains that channel on its own thread.
 
 pub mod duplicate;
+pub mod list_tools;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_list;
 /// Sample data for tests of other modules.
 #[cfg(test)]
 pub mod tests_support;
@@ -38,7 +41,24 @@ pub struct ScanHandle {
 /// Whether the tab's scan is ported and can be started.
 #[must_use]
 pub fn supports(tab: ActiveTab) -> bool {
-    matches!(tab, ActiveTab::DuplicateFiles)
+    table_tabs::LIST_TOOLS.contains(&tab)
+}
+
+/// Every tab that lists its result in a table.
+mod table_tabs {
+    use crate::tabs::ActiveTab;
+
+    pub const LIST_TOOLS: [ActiveTab; 9] = [
+        ActiveTab::DuplicateFiles,
+        ActiveTab::EmptyFolders,
+        ActiveTab::EmptyFiles,
+        ActiveTab::BigFiles,
+        ActiveTab::TemporaryFiles,
+        ActiveTab::InvalidSymlinks,
+        ActiveTab::BrokenFiles,
+        ActiveTab::BadExtensions,
+        ActiveTab::BadNames,
+    ];
 }
 
 /// Runs the scan of the tab on a worker thread. `None` for a tab without a ported scan.
@@ -46,6 +66,14 @@ pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
     let progress = Arc::new(data.progress_receiver.clone());
     let outcome = match tab {
         ActiveTab::DuplicateFiles => duplicate::spawn(data),
+        ActiveTab::EmptyFolders => list_tools::spawn_empty_folders(data),
+        ActiveTab::EmptyFiles => list_tools::spawn_empty_files(data),
+        ActiveTab::BigFiles => list_tools::spawn_big_files(data),
+        ActiveTab::TemporaryFiles => list_tools::spawn_temporary_files(data),
+        ActiveTab::InvalidSymlinks => list_tools::spawn_invalid_symlinks(data),
+        ActiveTab::BrokenFiles => list_tools::spawn_broken_files(data),
+        ActiveTab::BadExtensions => list_tools::spawn_bad_extensions(data),
+        ActiveTab::BadNames => list_tools::spawn_bad_names(data),
         _ => return None,
     };
     Some(ScanHandle { tab, outcome, progress })
