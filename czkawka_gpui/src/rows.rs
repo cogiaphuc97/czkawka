@@ -8,17 +8,26 @@ use rayon::prelude::*;
 /// String columns and integer columns of one row.
 pub type RowContent = (Vec<String>, Vec<i32>);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlainRow {
     /// `Some(true)` for a header with a reference entry, `Some(false)` for an empty header, `None` for an item.
     filled_header_row: Option<bool>,
     content: RowContent,
+    /// Whether the user ticked this row.
+    pub checked: bool,
+    /// Whether the row is the one the keyboard works on.
+    pub focused_row: bool,
 }
 
 impl PlainRow {
     #[must_use]
     pub fn item(content: RowContent) -> Self {
-        Self { filled_header_row: None, content }
+        Self {
+            filled_header_row: None,
+            content,
+            checked: false,
+            focused_row: false,
+        }
     }
 
     #[must_use]
@@ -26,6 +35,8 @@ impl PlainRow {
         Self {
             filled_header_row: Some(true),
             content,
+            checked: false,
+            focused_row: false,
         }
     }
 
@@ -34,6 +45,8 @@ impl PlainRow {
         Self {
             filled_header_row: Some(false),
             content: (Vec::new(), Vec::new()),
+            checked: false,
+            focused_row: false,
         }
     }
 

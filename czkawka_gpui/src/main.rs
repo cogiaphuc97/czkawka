@@ -16,6 +16,7 @@ fn main() {
         czkawka_gpui::settings::store::create_default_settings_files();
         let base_settings = czkawka_gpui::settings::store::load_base_settings();
         let preset = czkawka_gpui::settings::store::load_preset(0);
+        let preset = settings_for_screenshot_run(preset);
         let shell = czkawka_gpui::shell::Shell::new(preset);
         let window_options = window_options_from_environment().unwrap_or_default();
         open_window(window_options, cx, |window, cx| {
@@ -25,10 +26,21 @@ fn main() {
             } else {
                 Theme::sync_system_appearance(Some(window), cx);
             }
-            cx.new(|cx| czkawka_gpui::shell::view::ShellView::new(shell, cx))
+            cx.new(|cx| czkawka_gpui::shell::view::ShellView::new(shell, window, cx))
         })
         .expect("The main window could not be opened, so there is nothing to show");
     });
+}
+
+/// `CZKAWKA_GPUI_SCAN_PATH=<folder>` replaces the folders to scan with one folder. Used by
+/// headless screenshot runs, which cannot type a path into the settings.
+fn settings_for_screenshot_run(mut settings: czkawka_gpui::settings::model::SettingsCustom) -> czkawka_gpui::settings::model::SettingsCustom {
+    if let Ok(path) = std::env::var("CZKAWKA_GPUI_SCAN_PATH")
+        && !path.is_empty()
+    {
+        settings.included_paths = vec![std::path::PathBuf::from(path)];
+    }
+    settings
 }
 
 /// `CZKAWKA_GPUI_WINDOW=<width>x<height>` sets the window size; used by headless screenshot runs.

@@ -2,9 +2,12 @@
 //! and the progress shown. It holds no UI types, so its rules are tested without a window.
 
 use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::scan::{ScanData, ScanHandle, ScanOutcome, supports};
 use crate::settings::model::SettingsCustom;
+use crate::shared_models::SharedModels;
 use crate::tabs::ActiveTab;
 
 /// What the progress bar shows while a scan runs.
@@ -23,7 +26,6 @@ impl Progress {
     }
 }
 
-#[derive(Debug)]
 pub struct Shell {
     pub active_tab: ActiveTab,
     pub settings: SettingsCustom,
@@ -32,6 +34,19 @@ pub struct Shell {
     /// The flag the running scan polls. Replaced by every `start_scan`.
     pub stop_flag: Arc<AtomicBool>,
     pub progress: Progress,
+    /// The tools of the last scans, kept for actions on their results.
+    pub shared_models: Arc<StdMutex<SharedModels>>,
+}
+
+/// What a poll of a running scan found.
+#[derive(Debug)]
+pub enum ScanPoll {
+    /// The scan still runs; the progress was updated.
+    Running,
+    /// The scan ended and hands back what it found, complete or stopped.
+    Finished(Box<ScanOutcome>),
+    /// The worker thread ended without an outcome; nothing more will arrive.
+    Lost,
 }
 
 impl Shell {
@@ -43,6 +58,7 @@ impl Shell {
             scanning: false,
             stop_flag: Arc::new(AtomicBool::new(false)),
             progress: Progress::default(),
+            shared_models: Arc::new(StdMutex::new(SharedModels::new())),
         }
     }
 
@@ -56,6 +72,53 @@ impl Shell {
         self.progress = Progress::default();
         self.stop_flag = Arc::new(AtomicBool::new(false));
         Arc::clone(&self.stop_flag)
+    }
+
+    /// Starts the scan of the active tab with the current settings.
+    /// `None` when the tab has no ported scan.
+    pub fn start(&mut self) -> Option<ScanHandle> {
+        let tab = self.active_tab;
+        if !supports(tab) {
+            return None;
+        }
+        let stop_flag = self.start_scan();
+        let (progress_sender, progress_receiver) = crossbeam_channel::unbounded();
+        let data = ScanData {
+            progress_sender,
+            progress_receiver,
+            stop_flag,
+            custom_settings: self.settings.clone(),
+            shared_models: Arc::clone(&self.shared_models),
+        };
+        let handle = crate::scan::spawn(tab, data)?;
+        Some(handle)
+    }
+
+    /// Reads what the scan reported since the last poll.
+    pub fn poll(&mut self, handle: &ScanHandle) -> ScanPoll {
+        let mut last = None;
+        while let Ok(progress) = handle.progress.try_recv() {
+            last = Some(progress);
+        }
+        if let Some(progress) = last {
+            let (current, total) = if progress.bytes_to_check > 0 {
+                (progress.bytes_checked, progress.bytes_to_check)
+            } else {
+                (progress.entries_checked as u64, progress.entries_to_check as u64)
+            };
+            self.update_progress(current, total, progress.label());
+        }
+        match handle.outcome.try_recv() {
+            Ok(outcome) => {
+                self.scanning = false;
+                ScanPoll::Finished(Box::new(outcome))
+            }
+            Err(crossbeam_channel::TryRecvError::Empty) => ScanPoll::Running,
+            Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                self.scanning = false;
+                ScanPoll::Lost
+            }
+        }
     }
 
     /// Asks the running scan to stop; the scan sees it the next time it polls the flag.
@@ -127,11 +190,14 @@ pub fn tab_icon(tab: ActiveTab) -> &'static str {
     }
 }
 
+pub mod results;
+pub mod tool_view;
 pub mod view;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use czkawka_core::common::progress_data::{ProgressData, ToolStage};
 
     #[test]
     fn stop_sets_the_flag_the_running_scan_reads() {
@@ -175,6 +241,81 @@ mod tests {
         shell.start_scan();
         assert_eq!(shell.progress, Progress::default());
         assert_eq!(shell.progress.fraction(), 0.0);
+    }
+
+    fn handle_with_channel() -> (crossbeam_channel::Sender<ScanOutcome>, crossbeam_channel::Sender<ProgressData>, ScanHandle) {
+        let (sender, outcome) = crossbeam_channel::bounded(1);
+        let (progress_sender, progress) = crossbeam_channel::unbounded();
+        (
+            sender,
+            progress_sender,
+            ScanHandle {
+                tab: ActiveTab::DuplicateFiles,
+                outcome,
+                progress: Arc::new(progress),
+            },
+        )
+    }
+
+    fn stopped_outcome(rows: usize) -> ScanOutcome {
+        let mut outcome = crate::scan::tests_support::sample_outcome();
+        outcome.stopped = true;
+        outcome.rows.truncate(rows);
+        outcome
+    }
+
+    #[test]
+    fn a_poll_without_an_outcome_reports_progress_and_keeps_running() {
+        let mut shell = Shell::new(SettingsCustom::default());
+        shell.start_scan();
+        let (sender, progress_sender, handle) = handle_with_channel();
+        let _ = progress_sender.send(ProgressData::new(ToolStage::EmptyFilesCheckingContent, 40, 0));
+
+        assert!(matches!(shell.poll(&handle), ScanPoll::Running));
+        assert_eq!(shell.progress.current, 0, "nothing of the 40 entries is checked yet");
+        assert_eq!(shell.progress.total, 40);
+        assert!(!shell.progress.step_name.is_empty(), "the stage is named");
+        assert!(shell.scanning);
+        drop(sender);
+    }
+
+    #[test]
+    fn a_stopped_scan_hands_back_its_partial_rows_and_ends_the_scan() {
+        let mut shell = Shell::new(SettingsCustom::default());
+        shell.start_scan();
+        let (sender, _progress_sender, handle) = handle_with_channel();
+        sender.send(stopped_outcome(3)).expect("the outcome channel takes one outcome");
+
+        let ScanPoll::Finished(outcome) = shell.poll(&handle) else {
+            panic!("a sent outcome must be polled as finished");
+        };
+
+        assert!(outcome.stopped);
+        assert_eq!(outcome.rows.len(), 3, "the rows found before the stop are shown");
+        assert!(!shell.scanning, "nothing runs any more after the outcome");
+    }
+
+    #[test]
+    fn a_worker_that_ends_without_an_outcome_is_reported_lost() {
+        let mut shell = Shell::new(SettingsCustom::default());
+        shell.start_scan();
+        let (sender, _progress_sender, handle) = handle_with_channel();
+        drop(sender);
+
+        assert!(matches!(shell.poll(&handle), ScanPoll::Lost));
+        assert!(!shell.scanning, "a lost scan must not leave Stop on screen");
+    }
+
+    #[test]
+    fn only_a_tab_with_a_ported_scan_starts_one() {
+        let mut shell = Shell::new(SettingsCustom::default());
+        shell.select_tab(ActiveTab::Settings);
+        assert!(shell.start().is_none());
+        assert!(!shell.scanning, "a tab without a scan does not pretend to scan");
+
+        shell.select_tab(ActiveTab::DuplicateFiles);
+        assert!(shell.start().is_some());
+        assert!(shell.scanning);
     }
 
     #[test]

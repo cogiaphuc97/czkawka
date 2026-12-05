@@ -7,6 +7,9 @@ pub mod duplicate;
 
 #[cfg(test)]
 mod tests;
+/// Sample data for tests of other modules.
+#[cfg(test)]
+pub mod tests_support;
 
 use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
@@ -24,6 +27,30 @@ use crate::shared_models::SharedModels;
 use crate::tabs::ActiveTab;
 
 /// Everything a worker thread needs to run one scan.
+/// Where a running scan reports: its progress and, once, its outcome.
+#[derive(Clone)]
+pub struct ScanHandle {
+    pub tab: ActiveTab,
+    pub outcome: Receiver<ScanOutcome>,
+    pub progress: Arc<Receiver<ProgressData>>,
+}
+
+/// Whether the tab's scan is ported and can be started.
+#[must_use]
+pub fn supports(tab: ActiveTab) -> bool {
+    matches!(tab, ActiveTab::DuplicateFiles)
+}
+
+/// Runs the scan of the tab on a worker thread. `None` for a tab without a ported scan.
+pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
+    let progress = Arc::new(data.progress_receiver.clone());
+    let outcome = match tab {
+        ActiveTab::DuplicateFiles => duplicate::spawn(data),
+        _ => return None,
+    };
+    Some(ScanHandle { tab, outcome, progress })
+}
+
 pub struct ScanData {
     pub progress_sender: Sender<ProgressData>,
     /// The other end of the progress channel. The core sends progress from its own thread, so this

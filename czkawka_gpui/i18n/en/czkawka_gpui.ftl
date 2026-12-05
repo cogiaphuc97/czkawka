@@ -924,3 +924,7 @@ help_faq_troubleshooting_q17 = Where can I read more?
 help_faq_troubleshooting_a18 = In the instructions and the FAQ in the instructions folder of the repository, and on the GitHub page of the project, where you can also report problems.
 
 about_title = About
+
+column_proper_extension_group = File Type Group
+
+scan_stopped_without_result = The scan was stopped before any result was complete. Scan again to get the full result.

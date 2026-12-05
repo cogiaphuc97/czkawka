@@ -1,0 +1,275 @@
+//! The view of one tool that lists files: its toolbar, the sentence about the last scan, and the
+//! table with a selection column, sortable headers and one row per file.
+
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::{App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, div, px};
+
+use super::results::{Results, SharedRows};
+use crate::columns::{self, ColumnSpec};
+use crate::file_actions::delete::remove_files;
+use crate::flk;
+use crate::rows::PlainRow;
+use crate::scan::ScanOutcome;
+use crate::sort::Order;
+use crate::tabs::ActiveTab;
+
+/// What the user is asked to confirm: removing the ticked files for good, or to the trash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Removal {
+    Delete,
+    Trash,
+}
+
+pub struct ToolView {
+    pub tab: ActiveTab,
+    pub results: Results,
+    table: Entity<TableState<ToolDelegate>>,
+    /// Set while the view asks whether to remove the ticked files.
+    confirming: Option<Removal>,
+}
+
+impl ToolView {
+    pub fn new(tab: ActiveTab, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let specs = columns::table_columns(tab).unwrap_or_else(|| panic!("{tab:?} has no table"));
+        let results = Results::default();
+        let rows = Rc::clone(&results.rows);
+        let view = cx.entity().downgrade();
+        let delegate = ToolDelegate { tab, specs, rows, view };
+        let table = cx.new(|cx| TableState::new(delegate, window, cx));
+        Self {
+            tab,
+            results,
+            table,
+            confirming: None,
+        }
+    }
+
+    /// Shows the outcome of a scan in place of the previous one.
+    pub fn show_outcome(&mut self, outcome: &ScanOutcome, cx: &mut Context<Self>) {
+        self.results = Results::from_outcome(outcome);
+        self.table.update(cx, |table, cx| {
+            table.delegate_mut().rows = Rc::clone(&self.results.rows);
+            table.refresh(cx);
+        });
+        self.confirming = None;
+    }
+
+    fn set_checked(&self, index: usize, checked: bool, cx: &mut Context<Self>) {
+        self.results.set_checked(index, checked);
+        cx.notify();
+    }
+
+    fn set_all(&self, checked: bool, cx: &mut Context<Self>) {
+        self.results.set_all(checked);
+        cx.notify();
+    }
+
+    /// Asks whether to remove the ticked files, or explains that none is ticked.
+    fn ask_removal(&mut self, removal: Removal, cx: &mut Context<Self>) {
+        let count = self.results.checked_count();
+        if count == 0 {
+            self.results.notice = flk!("rust_no_files_deleted");
+        } else {
+            self.confirming = Some(removal);
+        }
+        cx.notify();
+    }
+
+    /// Removes the ticked files on a worker thread and reports what was done.
+    fn confirm_removal(&mut self, cx: &Context<Self>) {
+        let Some(removal) = self.confirming.take() else {
+            return;
+        };
+        let paths = self.results.checked_paths(self.tab);
+        let to_trash = removal == Removal::Trash;
+        cx.spawn(async move |this, cx| {
+            let stop_flag = Arc::new(AtomicBool::new(false));
+            let removal = cx.background_executor().spawn(async move { remove_files(&paths, to_trash, false, &stop_flag) }).await;
+            if let Err(error) = this.update(cx, |view, cx| view.removal_finished(&removal, cx)) {
+                log::warn!("The removal report was dropped because the tool view is gone: {error}");
+            }
+        })
+        .detach();
+    }
+
+    fn removal_finished(&mut self, removal: &crate::file_actions::delete::Removal, cx: &mut Context<Self>) {
+        let deleted = removal.removed.len();
+        let failed = removal.failed.len();
+        let total = deleted + failed;
+        self.results.notice = flk!("rust_delete_summary", deleted = deleted, failed = failed, total = total);
+        for (path, reason) in &removal.failed {
+            log::warn!("{} was not removed: {reason}", path.display());
+        }
+        self.results.forget(self.tab, &removal.removed);
+        cx.notify();
+    }
+
+    fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
+        let mut bar = h_flex().w_full().flex_shrink_0().items_center().gap(px(8.)).px(px(12.)).py(px(8.));
+        match self.confirming {
+            Some(removal) => {
+                let count = self.results.checked_count();
+                let label = match removal {
+                    Removal::Delete => flk!("rust_delete_confirmation_number_simple", items = count),
+                    Removal::Trash => flk!("rust_trash_confirmation_number_simple", items = count),
+                };
+                bar = bar
+                    .child(div().child(label))
+                    .child(
+                        Button::new("confirm-removal")
+                            .danger()
+                            .label(flk!("ok_button"))
+                            .on_click(cx.listener(|view, _, _, cx| view.confirm_removal(cx))),
+                    )
+                    .child(Button::new("cancel-removal").label(flk!("cancel_button")).on_click(cx.listener(|view, _, _, cx| {
+                        view.confirming = None;
+                        cx.notify();
+                    })));
+            }
+            None => {
+                bar = bar
+                    .child(
+                        Button::new("select-all")
+                            .ghost()
+                            .label(flk!("selection_all"))
+                            .on_click(cx.listener(|view, _, _, cx| view.set_all(true, cx))),
+                    )
+                    .child(
+                        Button::new("deselect-all")
+                            .ghost()
+                            .label(flk!("selection_deselect_all"))
+                            .on_click(cx.listener(|view, _, _, cx| view.set_all(false, cx))),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        Button::new("delete")
+                            .danger()
+                            .label(flk!("delete_button"))
+                            .on_click(cx.listener(|view, _, _, cx| view.ask_removal(Removal::Delete, cx))),
+                    )
+                    .child(
+                        Button::new("trash")
+                            .label(flk!("trash_button"))
+                            .on_click(cx.listener(|view, _, _, cx| view.ask_removal(Removal::Trash, cx))),
+                    );
+            }
+        }
+        bar
+    }
+
+    /// The sentence about the last scan, then the last notice, when there is one.
+    fn status(&self, cx: &Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        let stopped = if self.results.stopped { format!(" {}", flk!("stop_text")) } else { String::new() };
+        v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .px(px(12.))
+            .py(px(4.))
+            .gap(px(2.))
+            .child(
+                div()
+                    .line_height(gpui_kit::rems(1.25))
+                    .text_size(px(12.))
+                    .text_color(muted)
+                    .child(gpui_kit::StyledText::new(format!("{}{stopped}", self.results.summary))),
+            )
+            .children((!self.results.notice.is_empty()).then(|| div().text_size(px(12.)).text_color(muted).child(gpui_kit::StyledText::new(self.results.notice.clone()))))
+    }
+}
+
+impl Render for ToolView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .child(self.toolbar(cx))
+            .child(self.status(cx))
+            .child(div().flex_1().min_h_0().child(DataTable::new(&self.table).stripe(false)))
+    }
+}
+
+/// Gives the table its columns and cells, and sorts the rows when a header is clicked.
+pub struct ToolDelegate {
+    tab: ActiveTab,
+    specs: Vec<ColumnSpec>,
+    rows: SharedRows,
+    view: WeakEntity<ToolView>,
+}
+
+impl ToolDelegate {
+    fn rows(&self) -> Vec<PlainRow> {
+        self.rows.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+    }
+}
+
+impl TableDelegate for ToolDelegate {
+    fn columns_count(&self, _: &App) -> usize {
+        self.specs.len()
+    }
+
+    fn rows_count(&self, _: &App) -> usize {
+        self.rows.read().unwrap_or_else(|poisoned| poisoned.into_inner()).len()
+    }
+
+    fn column(&self, col_ix: usize, _: &App) -> Column {
+        let Some(spec) = self.specs.get(col_ix) else {
+            return Column::new("missing", "");
+        };
+        let column = Column::new(spec.key, columns::header(*spec)).sortable();
+        let column = match spec.width {
+            Some(width) => column.width(px(width)),
+            None => column.min_width(px(240.)),
+        };
+        if spec.right_aligned { column.text_right() } else { column }
+    }
+
+    fn perform_sort(&mut self, col_ix: usize, sort: ColumnSort, _: &mut Window, cx: &mut Context<TableState<Self>>) {
+        let order = match sort {
+            ColumnSort::Ascending => Order::Ascending,
+            ColumnSort::Descending => Order::Descending,
+            ColumnSort::Default => return,
+        };
+        // The kit cycles descending, ascending, none; the rows stay as they are for "none".
+        if sort == ColumnSort::Default {
+            return;
+        }
+        let results = Results::with_rows(Rc::clone(&self.rows));
+        if let Err(error) = results.sort(self.tab, col_ix, order) {
+            log::warn!("The rows were not sorted: {error}");
+        }
+        let _ = cx.weak_entity().update(cx, |table, cx| table.refresh(cx));
+    }
+
+    fn render_td(&mut self, row_ix: usize, col_ix: usize, _window: &mut Window, _cx: &mut Context<TableState<Self>>) -> impl IntoElement {
+        if col_ix == 0 {
+            let checked = self.rows.read().unwrap_or_else(|poisoned| poisoned.into_inner()).get(row_ix).is_some_and(|row| row.checked);
+            let view = self.view.clone();
+            return Checkbox::new(("row-check", row_ix))
+                .checked(checked)
+                .on_click(move |checked: &bool, window: &mut Window, cx: &mut App| {
+                    if let Err(error) = view.update(cx, |view, cx| view.set_checked(row_ix, *checked, cx)) {
+                        log::warn!("The tick was dropped because the tool view is gone: {error}");
+                    }
+                    window.refresh();
+                })
+                .into_any_element();
+        }
+        let text = self.rows().get(row_ix).and_then(|row| columns::cell_text(row, col_ix)).unwrap_or("").to_owned();
+        // The line height of the kit's labels: with the window default this text came out slanted.
+        div().line_height(gpui_kit::rems(1.25)).child(gpui_kit::StyledText::new(text)).into_any_element()
+    }
+
+    fn cell_label(&self, row_ix: usize, col_ix: usize, _: &App) -> Option<SharedString> {
+        let rows = self.rows();
+        let text = rows.get(row_ix).and_then(|row| columns::cell_text(row, col_ix))?;
+        (!text.is_empty()).then(|| SharedString::from(text))
+    }
+}

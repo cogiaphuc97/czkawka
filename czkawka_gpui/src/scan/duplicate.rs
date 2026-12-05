@@ -157,6 +157,9 @@ fn run(sd: &ScanData) -> ScanOutcome {
 
     let summary = if critical.is_some() {
         String::new()
+    } else if stopped && rows.is_empty() {
+        // The core drops what it collected when the search is stopped, so there is nothing to list.
+        flk!("scan_stopped_without_result")
     } else if found.lost_space > 0 {
         flk!(
             "rust_found_duplicate_files",

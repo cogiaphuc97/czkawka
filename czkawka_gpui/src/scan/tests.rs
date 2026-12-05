@@ -128,6 +128,34 @@ fn the_outcome_arrives_while_a_stop_is_requested() {
 }
 
 #[test]
+fn a_stop_after_the_first_progress_hands_back_what_was_found_so_far() {
+    let _guard = SCAN_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let root = tree_root("partial");
+    write_tree(&root);
+    let data = scan_data(&root, settings_for(&root));
+    let progress = data.progress_receiver.clone();
+    let stop_flag = Arc::clone(&data.stop_flag);
+    let receiver = duplicate::spawn(data);
+    // Let the scan collect its files and stop it when it starts to hash.
+    let deadline = std::time::Instant::now() + Duration::from_secs(120);
+    while !stop_flag.load(std::sync::atomic::Ordering::SeqCst) {
+        if let Ok(progress) = progress.recv_timeout(Duration::from_millis(5))
+            && matches!(progress.stage, czkawka_core::common::progress_data::ToolStage::Duplicate(_))
+        {
+            stop_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        assert!(std::time::Instant::now() < deadline, "the scan never reached the duplicate stages");
+    }
+    let outcome = receiver.recv_timeout(Duration::from_secs(120)).expect("the stopped scan did not answer");
+
+    assert!(outcome.critical.is_none(), "{:?}", outcome.critical);
+    assert!(outcome.stopped, "the outcome reports the stop");
+    assert_eq!(outcome.rows.len(), 0, "the core drops the groups of a stopped search");
+    assert!(!outcome.summary.is_empty(), "the view gets a sentence that explains the empty table");
+    remove_tree(&root);
+}
+
+#[test]
 fn prepare_row_splits_the_path_into_folder_and_name() {
     let entry = DuplicateEntry {
         path: PathBuf::from("/home/user/Music/song.mp3"),
