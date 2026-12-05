@@ -1,0 +1,22 @@
+[package]
+name = "czkawka_gpui"
+version = "12.0.2"
+authors = ["Rafał Mikrut <mikrutrafal@protonmail.com>"]
+edition = "2024"
+rust-version = "1.94.1"
+description = "GPUI Kit frontend of Czkawka Core"
+license = "MIT"
+repository = "https://github.com/qarmin/czkawka"
+
+[dependencies]
+czkawka_core = { path = "../czkawka_core", version = "12.0.2", features = [] }
+gpui-kit = "=0.12.0"
+image = { version = "0.25", default-features = false }
+log = "0.4"
+rayon = "1.10"
+
+[dev-dependencies]
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+
+[lints]
+workspace = true
