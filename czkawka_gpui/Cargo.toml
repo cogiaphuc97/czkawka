@@ -21,6 +21,9 @@ home = "0.5"
 i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl = "0.10"
 rust-embed = { version = "8.13", features = ["debug-embed"] }
+crossbeam-channel = "0.5"
+chrono = "0.4.45"
+humansize = "2.1"
 
 [dev-dependencies]
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }

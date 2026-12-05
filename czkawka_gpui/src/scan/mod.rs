@@ -1,0 +1,97 @@
+//! Running the core tools on a worker thread and bringing the result back to the UI.
+//!
+//! A scan never touches the UI. It gets a `ScanData`, runs the tool, and sends one `ScanOutcome`
+//! over a channel; the UI drains that channel on its own thread.
+
+pub mod duplicate;
+
+#[cfg(test)]
+mod tests;
+
+use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crossbeam_channel::{Receiver, Sender};
+use czkawka_core::common::progress_data::ProgressData;
+use czkawka_core::common::tool_data::CommonData;
+use czkawka_core::helpers::messages::MessageLimit;
+
+use crate::rows::PlainRow;
+use crate::settings::combo_box::StringComboBoxItem;
+use crate::settings::model::SettingsCustom;
+use crate::shared_models::SharedModels;
+use crate::tabs::ActiveTab;
+
+/// Everything a worker thread needs to run one scan.
+pub struct ScanData {
+    pub progress_sender: Sender<ProgressData>,
+    /// The other end of the progress channel. The core sends progress from its own thread, so this
+    /// receiver must stay alive as long as the scan; keep it next to the sender.
+    pub progress_receiver: Receiver<ProgressData>,
+    pub stop_flag: Arc<AtomicBool>,
+    pub custom_settings: SettingsCustom,
+    pub shared_models: Arc<StdMutex<SharedModels>>,
+}
+
+/// What a finished scan hands back to the UI.
+#[derive(Debug)]
+pub struct ScanOutcome {
+    pub tab: ActiveTab,
+    pub rows: Vec<PlainRow>,
+    /// Set when the tool refused to run; shown as an error.
+    pub critical: Option<String>,
+    /// Warnings and notes collected by the tool.
+    pub messages: String,
+    /// One sentence with the result, already translated.
+    pub summary: String,
+    /// Whether the scan was stopped before it finished.
+    pub stopped: bool,
+    pub items_found: usize,
+    pub groups: usize,
+}
+
+/// Copies the search settings into a tool and clears its stop flag.
+pub fn set_common_settings<T>(component: &mut T, custom_settings: &SettingsCustom, stop_flag: &Arc<AtomicBool>)
+where
+    T: CommonData,
+{
+    stop_flag.store(false, Ordering::Relaxed);
+
+    component.set_included_paths(custom_settings.included_paths.clone());
+    component.set_reference_paths(custom_settings.included_paths_referenced.clone());
+    component.set_excluded_paths(custom_settings.excluded_paths.clone());
+    component.set_recursive_search(custom_settings.recursive_search);
+    component.set_minimal_file_size(custom_settings.minimum_file_size as u64 * 1024);
+    component.set_maximal_file_size(custom_settings.maximum_file_size as u64 * 1024);
+    component.set_allowed_extensions(custom_settings.allowed_extensions.split(',').map(str::to_string).collect());
+    component.set_excluded_extensions(custom_settings.excluded_extensions.split(',').map(str::to_string).collect());
+    component.set_excluded_items(custom_settings.excluded_items.split(',').map(str::to_string).collect());
+    component.set_exclude_other_filesystems(custom_settings.ignore_other_file_systems);
+    component.set_use_cache(custom_settings.use_cache);
+    component.set_save_also_as_json(custom_settings.save_also_as_json);
+    component.set_delete_outdated_cache(custom_settings.delete_outdated_cache_entries);
+    component.set_hide_hard_links(custom_settings.hide_hard_links);
+}
+
+/// The critical message, if any, and the other messages of a tool.
+pub fn text_messages_of<T>(component: &T) -> (Option<String>, String)
+where
+    T: CommonData,
+{
+    let text_messages = component.get_text_messages();
+    (text_messages.critical.clone(), text_messages.create_messages_text(MessageLimit::NoLimit))
+}
+
+/// The value stored in the settings under a config name, or the first item when the name is unknown.
+pub fn combo_value<T>(config_name: &str, items: &[StringComboBoxItem<T>]) -> T
+where
+    T: Clone + std::fmt::Debug,
+{
+    items
+        .iter()
+        .find(|item| item.config_name == config_name)
+        .or_else(|| items.first())
+        .map(|item| item.value.clone())
+        .expect("A combo box without items cannot describe a setting")
+}
