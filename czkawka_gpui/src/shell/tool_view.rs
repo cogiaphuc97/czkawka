@@ -12,6 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, div, px};
 
 use super::results::{Results, SharedRows};
+use super::thumbnails::{Thumbnails, decode};
 use crate::columns::{self, ColumnSpec};
 use crate::file_actions::delete::remove_files;
 use crate::flk;
@@ -33,6 +34,23 @@ pub struct ToolView {
     table: Entity<TableState<ToolDelegate>>,
     /// Set while the view asks whether to remove the ticked files.
     confirming: Option<Removal>,
+    /// Plays the ticked music file; created on the first Play.
+    #[cfg(feature = "audio")]
+    audio: Option<AudioOutput>,
+}
+
+/// The music output of the machine, kept alive while the view plays.
+#[cfg(feature = "audio")]
+struct AudioOutput {
+    transport: crate::audio::Transport,
+    _stream: rodio::OutputStream,
+}
+
+#[cfg(feature = "audio")]
+fn audio_output() -> Option<AudioOutput> {
+    let stream = rodio::OutputStream::try_default().ok()?;
+    let sink = rodio::Sink::try_connect_new(stream.mixer()).ok()?;
+    Some(AudioOutput { transport: crate::audio::Transport::with_sink(sink), _stream: stream })
 }
 
 impl ToolView {
@@ -41,13 +59,15 @@ impl ToolView {
         let results = Results::default();
         let rows = Rc::clone(&results.rows);
         let view = cx.entity().downgrade();
-        let delegate = ToolDelegate { tab, specs, rows, view };
+        let delegate = ToolDelegate { tab, specs, rows, view, thumbnails: Thumbnails::default() };
         let table = cx.new(|cx| TableState::new(delegate, window, cx));
         Self {
             tab,
             results,
             table,
             confirming: None,
+            #[cfg(feature = "audio")]
+            audio: None,
         }
     }
 
@@ -111,6 +131,48 @@ impl ToolView {
         cx.notify();
     }
 
+    /// Plays the first ticked music file, or stops it when it plays.
+    #[cfg(feature = "audio")]
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.results.checked_paths(self.tab).into_iter().next() else {
+            self.results.notice = flk!("rust_no_files_deleted");
+            cx.notify();
+            return;
+        };
+        if self.audio.is_none() {
+            self.audio = audio_output();
+        }
+        self.results.notice = match &mut self.audio {
+            Some(output) if output.transport.playing() == Some(path.as_path()) => {
+                output.transport.stop();
+                String::new()
+            }
+            Some(output) => output.transport.play(&path).err().unwrap_or_default(),
+            None => flk!("audio_no_output").into(),
+        };
+        cx.notify();
+    }
+
+    /// The Play and Stop buttons of the music tool.
+    #[cfg(feature = "audio")]
+    fn play_buttons(&self, cx: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+        if self.tab != ActiveTab::SimilarMusic {
+            return Vec::new();
+        }
+        let playing = self.audio.as_ref().is_some_and(|output| output.transport.playing().is_some());
+        vec![Button::new("play")
+            .ghost()
+            .label(flk!(if playing { "stop_button" } else { "play_button" }))
+            .on_click(cx.listener(|view, _, _, cx| view.toggle_play(cx)))
+            .into_any_element()]
+    }
+
+    /// No Play button: this build has no audio output.
+    #[cfg(not(feature = "audio"))]
+    fn play_buttons(_: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+        Vec::new()
+    }
+
     fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
         let mut bar = h_flex().w_full().flex_shrink_0().items_center().gap(px(8.)).px(px(12.)).py(px(8.));
         match self.confirming {
@@ -147,6 +209,7 @@ impl ToolView {
                             .label(flk!("selection_deselect_all"))
                             .on_click(cx.listener(|view, _, _, cx| view.set_all(false, cx))),
                     )
+                    .children(Self::play_buttons(cx))
                     .child(div().flex_1())
                     .child(
                         Button::new("delete")
@@ -202,6 +265,7 @@ pub struct ToolDelegate {
     specs: Vec<ColumnSpec>,
     rows: SharedRows,
     view: WeakEntity<ToolView>,
+    thumbnails: Thumbnails,
 }
 
 impl ToolDelegate {
@@ -223,7 +287,9 @@ impl TableDelegate for ToolDelegate {
         let Some(spec) = self.specs.get(col_ix) else {
             return Column::new("missing", "");
         };
-        let column = Column::new(spec.key, columns::header(*spec)).sortable();
+        let column = Column::new(spec.key, columns::header(*spec));
+        // The selection and thumbnail columns have nothing to sort by.
+        let column = if col_ix >= columns::text_offset(self.tab) { column.sortable() } else { column };
         let column = match spec.width {
             Some(width) => column.width(px(width)),
             None => column.min_width(px(240.)),
@@ -242,13 +308,15 @@ impl TableDelegate for ToolDelegate {
             return;
         }
         let results = Results::with_rows(Rc::clone(&self.rows));
-        if let Err(error) = results.sort(self.tab, col_ix, order) {
+        // Column 0 is the selection; the text columns count from 1 without the selection column.
+        let sort_column = col_ix + 1 - columns::text_offset(self.tab);
+        if let Err(error) = results.sort(self.tab, sort_column, order) {
             log::warn!("The rows were not sorted: {error}");
         }
         let _ = cx.weak_entity().update(cx, |table, cx| table.refresh(cx));
     }
 
-    fn render_td(&mut self, row_ix: usize, col_ix: usize, _window: &mut Window, _cx: &mut Context<TableState<Self>>) -> impl IntoElement {
+    fn render_td(&mut self, row_ix: usize, col_ix: usize, _window: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
         if col_ix == 0 {
             let checked = self.rows.read().unwrap_or_else(|poisoned| poisoned.into_inner()).get(row_ix).is_some_and(|row| row.checked);
             let view = self.view.clone();
@@ -262,14 +330,54 @@ impl TableDelegate for ToolDelegate {
                 })
                 .into_any_element();
         }
-        let text = self.rows().get(row_ix).and_then(|row| columns::cell_text(row, col_ix)).unwrap_or("").to_owned();
+        let row = self.rows().get(row_ix).cloned();
+        if columns::is_thumbnail_column(self.tab, col_ix) {
+            return self.thumbnail_cell(row.as_ref(), cx);
+        }
+        let text = row.as_ref().and_then(|row| columns::cell_text_in(self.tab, row, col_ix)).unwrap_or("").to_owned();
         // The line height of the kit's labels: with the window default this text came out slanted.
         div().line_height(gpui_kit::rems(1.25)).child(gpui_kit::StyledText::new(text)).into_any_element()
     }
 
     fn cell_label(&self, row_ix: usize, col_ix: usize, _: &App) -> Option<SharedString> {
         let rows = self.rows();
-        let text = rows.get(row_ix).and_then(|row| columns::cell_text(row, col_ix))?;
+        let text = rows.get(row_ix).and_then(|row| columns::cell_text_in(self.tab, row, col_ix))?;
         (!text.is_empty()).then(|| SharedString::from(text))
+    }
+}
+
+impl ToolDelegate {
+    /// The thumbnail cell: the image, or a grey placeholder while the file is decoded. Decoding
+    /// runs off the UI thread; the table is refreshed when the image arrives.
+    fn thumbnail_cell(&mut self, row: Option<&PlainRow>, cx: &Context<TableState<Self>>) -> gpui_kit::AnyElement {
+        if let Some(path) = row.and_then(|row| columns::row_path(self.tab, row)) {
+            if let Some(image) = self.thumbnails.get(&path) {
+                // The layout of the thumbnail cells in `spike_table`, which drew on screen.
+                return gpui_kit::component::h_flex()
+                    .size_full()
+                    .items_center()
+                    .justify_center()
+                    .child(gpui_kit::img(image).size(px(36.)))
+                    .into_any_element();
+            }
+            if !self.thumbnails.is_loading(&path) && self.thumbnails.mark_loading(path.clone()) {
+                let requested = path.clone();
+                let decoded = cx.background_executor().spawn(async move { decode(&requested) });
+                cx.spawn(async move |this, cx| {
+                    let decoded = decoded.await;
+                    let _ = this.update(cx, |table, cx| {
+                        table.delegate_mut().thumbnails.store(path.clone(), decoded);
+                        table.refresh(cx);
+                        // Nothing else changed on screen, so ask for a frame. One per batch, when no
+                        // decode is left, keeps eight images from asking for eight frames.
+                        if table.delegate().thumbnails.in_flight() == 0 {
+                            cx.refresh_windows();
+                        }
+                    });
+                })
+                .detach();
+            }
+        }
+        gpui_kit::component::h_flex().size_full().items_center().justify_center().child(div().size(px(36.)).rounded(px(4.)).bg(cx.theme().muted)).into_any_element()
     }
 }

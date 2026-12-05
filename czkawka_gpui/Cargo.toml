@@ -11,7 +11,7 @@ repository = "https://github.com/qarmin/czkawka"
 [dependencies]
 czkawka_core = { path = "../czkawka_core", version = "12.0.2", features = [] }
 gpui-kit = "=0.12.0"
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 log = "0.4"
 rayon = "1.10"
 num_enum = "0.7.6"
@@ -24,9 +24,16 @@ rust-embed = { version = "8.13", features = ["debug-embed"] }
 crossbeam-channel = "0.5"
 chrono = "0.4.45"
 humansize = "2.1"
+# Music preview. Off by default: rodio needs the ALSA headers (`libasound2-dev`) on Linux.
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-all"], optional = true }
+env_logger = "0.11.12"
 
 [dev-dependencies]
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+
+[features]
+# Music preview through rodio.
+audio = ["dep:rodio"]
 
 [lints]
 workspace = true

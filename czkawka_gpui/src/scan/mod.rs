@@ -5,11 +5,14 @@
 
 pub mod duplicate;
 pub mod list_tools;
+pub mod media_tools;
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_list;
+#[cfg(test)]
+mod tests_media;
 /// Sample data for tests of other modules.
 #[cfg(test)]
 pub mod tests_support;
@@ -48,7 +51,7 @@ pub fn supports(tab: ActiveTab) -> bool {
 mod table_tabs {
     use crate::tabs::ActiveTab;
 
-    pub const LIST_TOOLS: [ActiveTab; 9] = [
+    pub const LIST_TOOLS: [ActiveTab; 12] = [
         ActiveTab::DuplicateFiles,
         ActiveTab::EmptyFolders,
         ActiveTab::EmptyFiles,
@@ -58,6 +61,9 @@ mod table_tabs {
         ActiveTab::BrokenFiles,
         ActiveTab::BadExtensions,
         ActiveTab::BadNames,
+        ActiveTab::SimilarImages,
+        ActiveTab::SimilarVideos,
+        ActiveTab::SimilarMusic,
     ];
 }
 
@@ -74,6 +80,9 @@ pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
         ActiveTab::BrokenFiles => list_tools::spawn_broken_files(data),
         ActiveTab::BadExtensions => list_tools::spawn_bad_extensions(data),
         ActiveTab::BadNames => list_tools::spawn_bad_names(data),
+        ActiveTab::SimilarImages => media_tools::spawn_similar_images(data),
+        ActiveTab::SimilarVideos => media_tools::spawn_similar_videos(data),
+        ActiveTab::SimilarMusic => media_tools::spawn_same_music(data),
         _ => return None,
     };
     Some(ScanHandle { tab, outcome, progress })

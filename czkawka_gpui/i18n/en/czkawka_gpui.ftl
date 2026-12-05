@@ -928,3 +928,8 @@ about_title = About
 column_proper_extension_group = File Type Group
 
 scan_stopped_without_result = The scan was stopped before any result was complete. Scan again to get the full result.
+
+column_preview = Preview
+
+play_button = Play
+audio_no_output = This computer has no audio output, so the file cannot be played.

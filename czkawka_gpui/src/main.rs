@@ -5,6 +5,8 @@ use gpui_kit::component::Theme;
 use gpui_kit::{AppContext as _, WindowOptions, application, open_window, px};
 
 fn main() {
+    // Logs go to stderr when RUST_LOG is set, for headless runs.
+    let _ = env_logger::try_init();
     let config_cache_path_set_result = czkawka_core::common::config_cache_path::set_config_cache_path("Czkawka", "Krokiet");
     czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache_path_set_result.infos, config_cache_path_set_result.warnings);
     czkawka_core::common::image::register_image_decoding_hooks();

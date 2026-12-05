@@ -34,6 +34,11 @@ const fn wide(key: &'static str) -> ColumnSpec {
     }
 }
 
+/// The thumbnail column of the image tools: a fixed width, no text.
+const fn wide_thumb() -> ColumnSpec {
+    ColumnSpec { key: "column_preview", width: Some(64.), right_aligned: false }
+}
+
 const fn number(key: &'static str, width: f32) -> ColumnSpec {
     ColumnSpec {
         key,
@@ -73,14 +78,40 @@ pub fn columns(tab: ActiveTab) -> Vec<ColumnSpec> {
                 date,
             ]
         }
-        ActiveTab::SimilarImages
-        | ActiveTab::SimilarVideos
-        | ActiveTab::SimilarMusic
-        | ActiveTab::ExifRemover
-        | ActiveTab::VideoOptimizer
-        | ActiveTab::Settings
-        | ActiveTab::About
-        | ActiveTab::DiskUsage => Vec::new(),
+        ActiveTab::SimilarImages => vec![
+            wide_thumb(),
+            text("column_similarity", 110.),
+            number("column_size", 90.),
+            text("column_dimensions", 110.),
+            text("column_file_name", 240.),
+            wide("column_path"),
+            text("column_modification_date", 170.),
+        ],
+        ActiveTab::SimilarVideos => vec![
+            number("column_size", 90.),
+            text("column_file_name", 240.),
+            wide("column_path"),
+            text("column_dimensions", 110.),
+            text("column_duration", 90.),
+            text("column_bitrate", 100.),
+            text("column_fps", 80.),
+            text("column_codec", 100.),
+            text("column_modification_date", 170.),
+            text("column_preview", 120.),
+        ],
+        ActiveTab::SimilarMusic => vec![
+            number("column_size", 90.),
+            text("column_file_name", 240.),
+            text("column_title", 200.),
+            text("column_artist", 180.),
+            text("column_year", 70.),
+            text("column_bitrate", 100.),
+            text("column_length", 80.),
+            text("column_genre", 110.),
+            wide("column_path"),
+            text("column_modification_date", 170.),
+        ],
+        ActiveTab::ExifRemover | ActiveTab::VideoOptimizer | ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage => Vec::new(),
     };
     let mut all = vec![text("column_selection", 40.)];
     all.extend(rest);
@@ -112,10 +143,36 @@ pub fn row_path(tab: ActiveTab, row: &PlainRow) -> Option<PathBuf> {
     Some(PathBuf::from(folder).join(name))
 }
 
-/// The text of a cell, or `None` for the selection column or a row without that column.
+/// How many columns before the text columns, the selection column included.
+#[must_use]
+pub fn text_offset(tab: ActiveTab) -> usize {
+    if tab == ActiveTab::SimilarImages { 2 } else { 1 }
+}
+
+/// The table column that sorts by the string column `string_column`, where 1 is the first text column.
+#[must_use]
+pub fn table_column(tab: ActiveTab, string_column: usize) -> usize {
+    string_column + text_offset(tab) - 1
+}
+
+/// Whether a table column is the thumbnail column.
+#[must_use]
+pub fn is_thumbnail_column(tab: ActiveTab, column: usize) -> bool {
+    tab == ActiveTab::SimilarImages && column == text_offset(tab) - 1
+}
+
+/// The text of a cell, or `None` for the selection column, the thumbnail column or a row
+/// without that column.
 #[must_use]
 pub fn cell_text(row: &PlainRow, column: usize) -> Option<&str> {
     let index = column.checked_sub(1)?;
+    row.content().0.get(index).map(String::as_str)
+}
+
+/// Like [`cell_text`], for a tab with a thumbnail column before its text.
+#[must_use]
+pub fn cell_text_in(tab: ActiveTab, row: &PlainRow, column: usize) -> Option<&str> {
+    let index = column.checked_sub(text_offset(tab))?;
     row.content().0.get(index).map(String::as_str)
 }
 
@@ -147,9 +204,6 @@ mod tests {
                 ActiveTab::Settings
                     | ActiveTab::About
                     | ActiveTab::DiskUsage
-                    | ActiveTab::SimilarImages
-                    | ActiveTab::SimilarVideos
-                    | ActiveTab::SimilarMusic
                     | ActiveTab::ExifRemover
                     | ActiveTab::VideoOptimizer
             );
@@ -169,8 +223,12 @@ mod tests {
             (ActiveTab::BadExtensions, MAX_STR_DATA_BAD_EXTENSIONS),
             (ActiveTab::BadNames, MAX_STR_DATA_BAD_NAMES),
             (ActiveTab::InvalidSymlinks, MAX_STR_DATA_INVALID_SYMLINKS),
+            (ActiveTab::SimilarImages, crate::common::MAX_STR_DATA_SIMILAR_IMAGES),
+            (ActiveTab::SimilarVideos, crate::common::MAX_STR_DATA_SIMILAR_VIDEOS),
+            (ActiveTab::SimilarMusic, crate::common::MAX_STR_DATA_SIMILAR_MUSIC),
         ] {
-            assert_eq!(columns(tab).len(), string_columns + 1, "{tab:?}");
+            let thumbnails = usize::from(tab == ActiveTab::SimilarImages);
+            assert_eq!(columns(tab).len(), string_columns + 1 + thumbnails, "{tab:?}");
         }
     }
 
@@ -188,6 +246,14 @@ mod tests {
     #[test]
     fn a_cell_shows_the_string_column_before_it() {
         let row = strings(3);
+        assert_eq!(cell_text_in(ActiveTab::DuplicateFiles, &row, 0), None, "the selection column holds no text");
+        assert_eq!(cell_text_in(ActiveTab::DuplicateFiles, &row, 1), Some("value-0"));
+        assert_eq!(cell_text_in(ActiveTab::SimilarImages, &row, 1), None, "the thumbnail column holds no text");
+        assert_eq!(cell_text_in(ActiveTab::SimilarImages, &row, 2), Some("value-0"));
+        assert!(is_thumbnail_column(ActiveTab::SimilarImages, 1));
+        assert!(!is_thumbnail_column(ActiveTab::SimilarImages, 2));
+        assert_eq!(table_column(ActiveTab::SimilarImages, 1), 2, "the first text column of the image table is its second column after selection");
+        assert_eq!(table_column(ActiveTab::DuplicateFiles, 1), 1);
         assert_eq!(cell_text(&row, 0), None, "the selection column holds no text");
         assert_eq!(cell_text(&row, 1), Some("value-0"));
         assert_eq!(cell_text(&row, 3), Some("value-2"));

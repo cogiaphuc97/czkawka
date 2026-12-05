@@ -1,6 +1,8 @@
 // czkawka_gpui - desktop frontend of czkawka_core built on GPUI Kit.
 // Docs: czkawka_gpui/AGENTS.md
 
+#[cfg(feature = "audio")]
+pub mod audio;
 pub mod columns;
 pub mod common;
 pub mod disk_usage;
