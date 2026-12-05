@@ -1,27 +1,50 @@
 // czkawka_gpui - desktop frontend of czkawka_core built on GPUI Kit.
 // Docs: czkawka_gpui/AGENTS.md
 
-use gpui_kit::component::{Theme, label::Label};
-use gpui_kit::{AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window, WindowOptions, application, div, open_window, px};
-
-struct Shell;
-
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().flex().items_center().justify_center().child(Label::new("czkawka_gpui"))
-    }
-}
+use gpui_kit::component::Theme;
+use gpui_kit::{AppContext as _, WindowOptions, application, open_window, px};
 
 fn main() {
-    application().with_assets(gpui_kit::assets::Assets).run(|cx| {
+    let config_cache_path_set_result = czkawka_core::common::config_cache_path::set_config_cache_path("Czkawka", "Krokiet");
+    czkawka_core::common::config_cache_path::print_infos_and_warnings(config_cache_path_set_result.infos, config_cache_path_set_result.warnings);
+    czkawka_core::common::image::register_image_decoding_hooks();
+
+    application().with_assets(gpui_kit::assets::AllAssets).run(|cx| {
         czkawka_gpui::fonts::install(cx);
         gpui_kit::init(cx);
         czkawka_gpui::theme::install(cx);
-        open_window(WindowOptions::default(), cx, |window, cx| {
+        czkawka_gpui::settings::store::create_default_settings_files();
+        let base_settings = czkawka_gpui::settings::store::load_base_settings();
+        let preset = czkawka_gpui::settings::store::load_preset(0);
+        let shell = czkawka_gpui::shell::Shell::new(preset);
+        let window_options = window_options_from_environment().unwrap_or_default();
+        open_window(window_options, cx, |window, cx| {
             window.set_rem_size(px(czkawka_gpui::theme::REM_SIZE));
-            Theme::sync_system_appearance(Some(window), cx);
-            cx.new(|_| Shell)
+            if base_settings.dark_theme {
+                Theme::change(gpui_kit::component::ThemeMode::Dark, Some(window), cx);
+            } else {
+                Theme::sync_system_appearance(Some(window), cx);
+            }
+            cx.new(|cx| czkawka_gpui::shell::view::ShellView::new(shell, cx))
         })
         .expect("The main window could not be opened, so there is nothing to show");
     });
+}
+
+/// `CZKAWKA_GPUI_WINDOW=<width>x<height>` sets the window size; used by headless screenshot runs.
+fn window_options_from_environment() -> Option<WindowOptions> {
+    let value = std::env::var("CZKAWKA_GPUI_WINDOW").ok()?;
+    let (width, height) = value.split_once('x')?;
+    let size = gpui_kit::Size {
+        width: px(width.parse().ok()?),
+        height: px(height.parse().ok()?),
+    };
+    let bounds = gpui_kit::Bounds {
+        origin: gpui_kit::Point { x: px(0.), y: px(0.) },
+        size,
+    };
+    Some(WindowOptions {
+        window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
+        ..WindowOptions::default()
+    })
 }

@@ -8,5 +8,6 @@ pub mod i18n;
 pub mod rows;
 pub mod settings;
 pub mod shared_models;
+pub mod shell;
 pub mod tabs;
 pub mod theme;

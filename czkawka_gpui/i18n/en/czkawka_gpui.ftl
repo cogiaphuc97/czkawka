@@ -922,3 +922,5 @@ help_faq_troubleshooting_q15 = Can I add folders by drag and drop?
 help_faq_troubleshooting_a16 = Not yet, because the interface library does not support it. Use the add buttons or type the path.
 help_faq_troubleshooting_q17 = Where can I read more?
 help_faq_troubleshooting_a18 = In the instructions and the FAQ in the instructions folder of the repository, and on the GitHub page of the project, where you can also report problems.
+
+about_title = About

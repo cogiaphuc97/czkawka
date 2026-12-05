@@ -5,3 +5,4 @@ pub mod consts;
 pub mod disk_usage;
 pub mod items;
 pub mod model;
+pub mod store;
