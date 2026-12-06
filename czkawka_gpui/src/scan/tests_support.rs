@@ -18,5 +18,6 @@ pub fn sample_outcome() -> ScanOutcome {
         stopped: false,
         items_found: 2,
         groups: 1,
+        chart: None,
     }
 }

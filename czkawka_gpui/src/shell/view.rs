@@ -12,6 +12,7 @@ use gpui_kit::{
     px,
 };
 
+use super::disk_view::DiskView;
 use super::tool_view::ToolView;
 use super::{ScanPoll, Shell, tab_icon, tab_title};
 use crate::columns::table_columns;
@@ -37,6 +38,8 @@ enum Page {
     Tool(Entity<ToolView>),
     /// A tab whose tool is not ported yet.
     Placeholder(Entity<TabView>),
+    /// The disk usage chart.
+    Disk(Entity<DiskView>),
 }
 
 /// The placeholder of a tab whose tool is not ported yet.
@@ -68,10 +71,17 @@ impl ShellView {
 
     /// Same as [`Self::new`], with the interval between two polls of the scan set by the caller.
     pub fn with_poll_interval(shell: Shell, poll_interval: PollInterval, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_theme(shell, poll_interval, false, window, cx)
+    }
+
+    /// Same as [`Self::with_poll_interval`], for a window drawn in the dark theme.
+    pub fn with_theme(shell: Shell, poll_interval: PollInterval, dark: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let pages = ALL_TABS
             .iter()
             .map(|tab| {
-                let page = if table_columns(*tab).is_some() {
+                let page = if *tab == ActiveTab::DiskUsage {
+                    Page::Disk(cx.new(|_| DiskView::new(dark)))
+                } else if table_columns(*tab).is_some() {
                     Page::Tool(cx.new(|cx| ToolView::new(*tab, window, cx)))
                 } else {
                     Page::Placeholder(cx.new(|_| TabView { tab: *tab }))
@@ -108,7 +118,7 @@ impl ShellView {
         let index = ALL_TABS.iter().position(|tab| *tab == self.shell.active_tab)?;
         match self.pages.get(index)? {
             Page::Tool(view) => Some(view.clone()),
-            Page::Placeholder(_) => None,
+            Page::Placeholder(_) | Page::Disk(_) => None,
         }
     }
 
@@ -124,6 +134,7 @@ impl ShellView {
         match self.pages.get(index)? {
             Page::Tool(view) => Some(view.clone().into_any_element()),
             Page::Placeholder(view) => Some(view.clone().into_any_element()),
+            Page::Disk(view) => Some(view.clone().into_any_element()),
         }
     }
 
@@ -170,8 +181,18 @@ impl ShellView {
     }
 
     fn show_outcome(&self, tab: ActiveTab, outcome: &crate::scan::ScanOutcome, cx: &mut Context<Self>) {
-        if let Some(view) = self.active_tool().filter(|_| tab == self.shell.active_tab) {
-            view.update(cx, |view, cx| view.show_outcome(outcome, cx));
+        if tab != self.shell.active_tab {
+            return;
+        }
+        let index = ALL_TABS.iter().position(|candidate| *candidate == tab);
+        match index.and_then(|index| self.pages.get(index)) {
+            Some(Page::Disk(view)) => {
+                view.update(cx, |view, cx| view.show_outcome(outcome, cx));
+            }
+            Some(Page::Tool(view)) => {
+                view.update(cx, |view, cx| view.show_outcome(outcome, cx));
+            }
+            _ => {}
         }
         cx.notify();
     }

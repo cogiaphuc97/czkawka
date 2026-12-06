@@ -35,7 +35,15 @@ fn main() {
             } else {
                 Theme::sync_system_appearance(Some(window), cx);
             }
-            cx.new(|cx| czkawka_gpui::shell::view::ShellView::new(shell, window, cx))
+            cx.new(|cx| {
+                czkawka_gpui::shell::view::ShellView::with_theme(
+                    shell,
+                    czkawka_gpui::shell::view::PollInterval(czkawka_gpui::shell::view::SCAN_POLL_INTERVAL),
+                    base_settings.dark_theme,
+                    window,
+                    cx,
+                )
+            })
         })
         .expect("The main window could not be opened, so there is nothing to show");
     });

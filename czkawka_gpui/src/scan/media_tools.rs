@@ -100,6 +100,7 @@ pub fn run_similar_images(sd: &ScanData) -> ScanOutcome {
         stopped,
         items_found: info.number_of_duplicates,
         groups: info.number_of_groups,
+        chart: None,
     }
 }
 
@@ -215,6 +216,7 @@ pub fn run_same_music(sd: &ScanData) -> ScanOutcome {
         stopped,
         items_found: info.number_of_duplicates,
         groups: info.number_of_groups,
+        chart: None,
     }
 }
 
@@ -274,6 +276,7 @@ pub fn run_similar_videos(sd: &ScanData) -> ScanOutcome {
         stopped,
         items_found: info.number_of_duplicates,
         groups: info.number_of_groups,
+        chart: None,
     }
 }
 

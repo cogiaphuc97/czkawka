@@ -190,6 +190,7 @@ pub fn tab_icon(tab: ActiveTab) -> &'static str {
     }
 }
 
+pub mod disk_view;
 pub mod results;
 pub mod thumbnails;
 pub mod tool_view;

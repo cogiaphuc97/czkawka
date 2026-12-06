@@ -186,6 +186,7 @@ fn run(sd: &ScanData) -> ScanOutcome {
         stopped,
         items_found: found.duplicates_number,
         groups: found.groups_number,
+        chart: None,
     }
 }
 

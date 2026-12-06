@@ -172,6 +172,7 @@ mod tests {
             stopped: false,
             items_found: 5,
             groups: 2,
+            chart: None,
         }
     }
 

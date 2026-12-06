@@ -66,6 +66,7 @@ where
         stopped,
         items_found,
         groups: 0,
+        chart: None,
     }
 }
 
@@ -106,6 +107,7 @@ pub fn run_empty_folders(sd: &ScanData) -> ScanOutcome {
         stopped,
         items_found: info.number_of_empty_folders,
         groups: 0,
+        chart: None,
     }
 }
 
@@ -263,6 +265,7 @@ pub fn run_broken_files(sd: &ScanData) -> ScanOutcome {
             stopped: false,
             items_found: 0,
             groups: 0,
+            chart: None,
         };
     }
     let (tool, entries) = search_broken_files(sd);

@@ -945,3 +945,7 @@ compare_changed_pixels = { $changed } pixels differ
 compare_no_groups = Scan first, then compare the files of a group.
 
 compare_loading = Loading the images...
+
+disk_back = Back
+disk_treemap = Treemap
+disk_sunburst = Sunburst

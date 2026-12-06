@@ -47,11 +47,11 @@ pub fn supports(tab: ActiveTab) -> bool {
     table_tabs::LIST_TOOLS.contains(&tab)
 }
 
-/// Every tab that lists its result in a table.
+/// Every tab with a ported scan.
 mod table_tabs {
     use crate::tabs::ActiveTab;
 
-    pub const LIST_TOOLS: [ActiveTab; 12] = [
+    pub const LIST_TOOLS: [ActiveTab; 13] = [
         ActiveTab::DuplicateFiles,
         ActiveTab::EmptyFolders,
         ActiveTab::EmptyFiles,
@@ -64,6 +64,7 @@ mod table_tabs {
         ActiveTab::SimilarImages,
         ActiveTab::SimilarVideos,
         ActiveTab::SimilarMusic,
+        ActiveTab::DiskUsage,
     ];
 }
 
@@ -83,6 +84,7 @@ pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
         ActiveTab::SimilarImages => media_tools::spawn_similar_images(data),
         ActiveTab::SimilarVideos => media_tools::spawn_similar_videos(data),
         ActiveTab::SimilarMusic => media_tools::spawn_same_music(data),
+        ActiveTab::DiskUsage => crate::disk_usage::scan::spawn(data),
         _ => return None,
     };
     Some(ScanHandle { tab, outcome, progress })
@@ -113,6 +115,8 @@ pub struct ScanOutcome {
     pub stopped: bool,
     pub items_found: usize,
     pub groups: usize,
+    /// The chart of the disk usage tool, which lists no rows.
+    pub chart: Option<Box<crate::disk_usage::chart::Chart>>,
 }
 
 /// Copies the search settings into a tool and clears its stop flag.

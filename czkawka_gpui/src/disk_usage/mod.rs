@@ -80,6 +80,9 @@ pub fn render_chart(layout: &Layout, settings: &RenderSettings, is_current: &(dy
     drawn.then(|| image::RgbaImage::from_raw(buffer_width, buffer_height, bytes)).flatten()
 }
 
+pub mod chart;
+pub mod scan;
+
 mod paint;
 mod rectangles;
 mod sunburst;
