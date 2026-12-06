@@ -37,7 +37,9 @@ pub fn decode(path: &Path) -> Result<image::RgbaImage, String> {
         return Err(format!("{} is larger than {} bytes", path.display(), MAX_FILE_BYTES));
     }
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut reader = image::ImageReader::new(std::io::BufReader::new(file)).with_guessed_format().map_err(|error| error.to_string())?;
+        let mut reader = image::ImageReader::new(std::io::BufReader::new(file))
+            .with_guessed_format()
+            .map_err(|error| error.to_string())?;
         let mut limits = image::Limits::default();
         limits.max_alloc = Some(MAX_ALLOC);
         limits.max_image_width = Some(MAX_SIDE);
@@ -125,7 +127,9 @@ mod tests {
     use super::*;
 
     fn tree(name: &str) -> PathBuf {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target").join(format!("czkawka_gpui_thumb_{name}_{}", std::process::id()));
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../target")
+            .join(format!("czkawka_gpui_thumb_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -209,4 +213,3 @@ mod tests {
         assert!(thumbnails.get(Path::new("/a/new.png")).is_some(), "the newest stays");
     }
 }
-

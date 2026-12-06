@@ -36,7 +36,11 @@ const fn wide(key: &'static str) -> ColumnSpec {
 
 /// The thumbnail column of the image tools: a fixed width, no text.
 const fn wide_thumb() -> ColumnSpec {
-    ColumnSpec { key: "column_preview", width: Some(64.), right_aligned: false }
+    ColumnSpec {
+        key: "column_preview",
+        width: Some(64.),
+        right_aligned: false,
+    }
 }
 
 const fn number(key: &'static str, width: f32) -> ColumnSpec {
@@ -201,11 +205,7 @@ mod tests {
             let has_table = table_columns(tab).is_some();
             let expected = !matches!(
                 tab,
-                ActiveTab::Settings
-                    | ActiveTab::About
-                    | ActiveTab::DiskUsage
-                    | ActiveTab::ExifRemover
-                    | ActiveTab::VideoOptimizer
+                ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage | ActiveTab::ExifRemover | ActiveTab::VideoOptimizer
             );
             assert_eq!(has_table, expected, "{tab:?}");
         }
@@ -252,7 +252,11 @@ mod tests {
         assert_eq!(cell_text_in(ActiveTab::SimilarImages, &row, 2), Some("value-0"));
         assert!(is_thumbnail_column(ActiveTab::SimilarImages, 1));
         assert!(!is_thumbnail_column(ActiveTab::SimilarImages, 2));
-        assert_eq!(table_column(ActiveTab::SimilarImages, 1), 2, "the first text column of the image table is its second column after selection");
+        assert_eq!(
+            table_column(ActiveTab::SimilarImages, 1),
+            2,
+            "the first text column of the image table is its second column after selection"
+        );
         assert_eq!(table_column(ActiveTab::DuplicateFiles, 1), 1);
         assert_eq!(cell_text(&row, 0), None, "the selection column holds no text");
         assert_eq!(cell_text(&row, 1), Some("value-0"));

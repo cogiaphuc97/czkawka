@@ -13,6 +13,8 @@ use gpui_kit::{App, AppContext as _, Context, Entity, IntoElement, ParentElement
 
 use super::results::{Results, SharedRows};
 use super::thumbnails::{Thumbnails, decode};
+#[cfg(feature = "audio")]
+use crate::audio::Transport;
 use crate::columns::{self, ColumnSpec};
 use crate::file_actions::delete::remove_files;
 use crate::flk;
@@ -36,21 +38,7 @@ pub struct ToolView {
     confirming: Option<Removal>,
     /// Plays the ticked music file; created on the first Play.
     #[cfg(feature = "audio")]
-    audio: Option<AudioOutput>,
-}
-
-/// The music output of the machine, kept alive while the view plays.
-#[cfg(feature = "audio")]
-struct AudioOutput {
-    transport: crate::audio::Transport,
-    _stream: rodio::OutputStream,
-}
-
-#[cfg(feature = "audio")]
-fn audio_output() -> Option<AudioOutput> {
-    let stream = rodio::OutputStream::try_default().ok()?;
-    let sink = rodio::Sink::try_connect_new(stream.mixer()).ok()?;
-    Some(AudioOutput { transport: crate::audio::Transport::with_sink(sink), _stream: stream })
+    audio: Transport,
 }
 
 impl ToolView {
@@ -59,7 +47,13 @@ impl ToolView {
         let results = Results::default();
         let rows = Rc::clone(&results.rows);
         let view = cx.entity().downgrade();
-        let delegate = ToolDelegate { tab, specs, rows, view, thumbnails: Thumbnails::default() };
+        let delegate = ToolDelegate {
+            tab,
+            specs,
+            rows,
+            view,
+            thumbnails: Thumbnails::default(),
+        };
         let table = cx.new(|cx| TableState::new(delegate, window, cx));
         Self {
             tab,
@@ -67,7 +61,7 @@ impl ToolView {
             table,
             confirming: None,
             #[cfg(feature = "audio")]
-            audio: None,
+            audio: Transport::open(),
         }
     }
 
@@ -139,17 +133,12 @@ impl ToolView {
             cx.notify();
             return;
         };
-        if self.audio.is_none() {
-            self.audio = audio_output();
+        if self.audio.playing() == Some(path.as_path()) {
+            self.audio.stop();
+            self.results.notice = String::new();
+        } else {
+            self.results.notice = self.audio.play(&path).err().unwrap_or_default();
         }
-        self.results.notice = match &mut self.audio {
-            Some(output) if output.transport.playing() == Some(path.as_path()) => {
-                output.transport.stop();
-                String::new()
-            }
-            Some(output) => output.transport.play(&path).err().unwrap_or_default(),
-            None => flk!("audio_no_output").into(),
-        };
         cx.notify();
     }
 
@@ -159,17 +148,19 @@ impl ToolView {
         if self.tab != ActiveTab::SimilarMusic {
             return Vec::new();
         }
-        let playing = self.audio.as_ref().is_some_and(|output| output.transport.playing().is_some());
-        vec![Button::new("play")
-            .ghost()
-            .label(flk!(if playing { "stop_button" } else { "play_button" }))
-            .on_click(cx.listener(|view, _, _, cx| view.toggle_play(cx)))
-            .into_any_element()]
+        let playing = self.audio.playing().is_some();
+        vec![
+            Button::new("play")
+                .ghost()
+                .label(if playing { flk!("stop_button") } else { flk!("play_button") })
+                .on_click(cx.listener(|view, _, _, cx| view.toggle_play(cx)))
+                .into_any_element(),
+        ]
     }
 
     /// No Play button: this build has no audio output.
     #[cfg(not(feature = "audio"))]
-    fn play_buttons(_: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+    fn play_buttons(&self, _: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
         Vec::new()
     }
 
@@ -209,7 +200,7 @@ impl ToolView {
                             .label(flk!("selection_deselect_all"))
                             .on_click(cx.listener(|view, _, _, cx| view.set_all(false, cx))),
                     )
-                    .children(Self::play_buttons(cx))
+                    .children(self.play_buttons(cx))
                     .child(div().flex_1())
                     .child(
                         Button::new("delete")
@@ -378,6 +369,11 @@ impl ToolDelegate {
                 .detach();
             }
         }
-        gpui_kit::component::h_flex().size_full().items_center().justify_center().child(div().size(px(36.)).rounded(px(4.)).bg(cx.theme().muted)).into_any_element()
+        gpui_kit::component::h_flex()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .child(div().size(px(36.)).rounded(px(4.)).bg(cx.theme().muted))
+            .into_any_element()
     }
 }
