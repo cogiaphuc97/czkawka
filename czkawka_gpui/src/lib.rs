@@ -5,6 +5,7 @@
 pub mod audio;
 pub mod columns;
 pub mod common;
+pub mod compare;
 pub mod disk_usage;
 pub mod file_actions;
 pub mod fonts;

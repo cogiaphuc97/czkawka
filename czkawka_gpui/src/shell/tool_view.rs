@@ -36,6 +36,8 @@ pub struct ToolView {
     table: Entity<TableState<ToolDelegate>>,
     /// Set while the view asks whether to remove the ticked files.
     confirming: Option<Removal>,
+    /// The image comparison, while it is open instead of the table.
+    compare: Option<Entity<crate::compare::view::CompareView>>,
     /// Plays the ticked music file; created on the first Play.
     #[cfg(feature = "audio")]
     audio: Transport,
@@ -60,6 +62,7 @@ impl ToolView {
             results,
             table,
             confirming: None,
+            compare: None,
             #[cfg(feature = "audio")]
             audio: Transport::open(),
         }
@@ -73,6 +76,39 @@ impl ToolView {
             table.refresh(cx);
         });
         self.confirming = None;
+        self.compare = None;
+        // A headless screenshot run cannot click Compare; it asks with this variable.
+        if std::env::var_os("CZKAWKA_GPUI_COMPARE").is_some() {
+            self.open_compare(cx);
+        }
+    }
+
+    /// Opens the image comparison on the first group of the results.
+    fn open_compare(&mut self, cx: &mut Context<Self>) {
+        let rows = self.rows();
+        let groups = crate::compare::logic::Groups::from_rows(self.tab, &rows);
+        if groups.position().1 == 0 {
+            self.results.notice = flk!("compare_no_groups");
+            cx.notify();
+            return;
+        }
+        let compare = cx.new(|cx| crate::compare::view::CompareView::new(groups, cx));
+        let view = cx.entity().downgrade();
+        compare.update(cx, |compare, _| {
+            compare.on_close(move |_, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    view.compare = None;
+                    cx.notify();
+                });
+            });
+        });
+        self.compare = Some(compare);
+        cx.notify();
+    }
+
+    /// The rows of the last scan.
+    fn rows(&self) -> Vec<PlainRow> {
+        self.results.rows.read().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
     }
 
     fn set_checked(&self, index: usize, checked: bool, cx: &mut Context<Self>) {
@@ -201,6 +237,13 @@ impl ToolView {
                             .on_click(cx.listener(|view, _, _, cx| view.set_all(false, cx))),
                     )
                     .children(self.play_buttons(cx))
+                    .children((self.tab == ActiveTab::SimilarImages && self.compare.is_none()).then(|| {
+                        Button::new("compare")
+                            .ghost()
+                            .label(flk!("compare_button"))
+                            .on_click(cx.listener(|view, _, _, cx| view.open_compare(cx)))
+                            .into_any_element()
+                    }))
                     .child(div().flex_1())
                     .child(
                         Button::new("delete")
@@ -241,12 +284,10 @@ impl ToolView {
 
 impl Render for ToolView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
-            .size_full()
-            .min_h_0()
-            .child(self.toolbar(cx))
-            .child(self.status(cx))
-            .child(div().flex_1().min_h_0().child(DataTable::new(&self.table).stripe(false)))
+        v_flex().size_full().min_h_0().child(self.toolbar(cx)).child(self.status(cx)).child(match &self.compare {
+            Some(compare) => div().flex_1().min_h_0().child(compare.clone()),
+            None => div().flex_1().min_h_0().child(DataTable::new(&self.table).stripe(false)),
+        })
     }
 }
 

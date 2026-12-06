@@ -31,7 +31,7 @@ const MAX_IN_FLIGHT: usize = 8;
 
 /// Decodes a file and scales it into a thumbnail. Files from the disk are not trusted: the
 /// size is capped, the decoder gets memory limits, and a panic inside it becomes an error.
-pub fn decode(path: &Path) -> Result<image::RgbaImage, String> {
+pub fn decode_sized(path: &Path, side: u32) -> Result<image::RgbaImage, String> {
     let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
     if file.metadata().map_err(|error| error.to_string())?.len() > MAX_FILE_BYTES {
         return Err(format!("{} is larger than {} bytes", path.display(), MAX_FILE_BYTES));
@@ -49,9 +49,20 @@ pub fn decode(path: &Path) -> Result<image::RgbaImage, String> {
         if image.width() == 0 || image.height() == 0 {
             return Err("the image has no pixels".to_string());
         }
-        Ok(image.thumbnail(THUMBNAIL_SIZE, THUMBNAIL_SIZE).to_rgba8())
+        // `thumbnail` enlarges small images; only images larger than the side are scaled.
+        let scaled = if image.width() > side || image.height() > side {
+            image.thumbnail(side, side)
+        } else {
+            image
+        };
+        Ok(scaled.to_rgba8())
     }));
     result.unwrap_or_else(|_| Err("the image decoder panicked".to_string()))
+}
+
+/// Decodes a file into a thumbnail: see [`decode_sized`].
+pub fn decode(path: &Path) -> Result<image::RgbaImage, String> {
+    decode_sized(path, THUMBNAIL_SIZE)
 }
 
 /// Makes the decoded pixels drawable.

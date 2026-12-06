@@ -933,3 +933,15 @@ column_preview = Preview
 
 play_button = Play
 audio_no_output = This computer has no audio output, so the file cannot be played.
+
+compare_overlay = Overlay
+compare_difference = Difference
+compare_highlight = Highlight
+compare_split = Split
+compare_button = Compare
+compare_previous = Previous
+compare_next = Next
+compare_changed_pixels = { $changed } pixels differ
+compare_no_groups = Scan first, then compare the files of a group.
+
+compare_loading = Loading the images...
