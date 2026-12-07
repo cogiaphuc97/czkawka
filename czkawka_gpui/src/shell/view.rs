@@ -288,18 +288,21 @@ impl ShellView {
 
 impl Render for ShellView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        h_flex()
+        // The title bar of the kit moves the window when it is dragged.
+        v_flex()
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(self.sidebar(cx))
+            .child(gpui_kit::component::TitleBar::new().child(div().child(tab_title(self.shell.active_tab))))
             .child(
-                v_flex()
-                    .flex_1()
-                    .h_full()
-                    .min_w_0()
-                    .child(div().flex_1().min_h_0().children(self.active_page()))
-                    .child(self.bottom_bar(cx)),
+                h_flex().flex_1().min_h_0().child(self.sidebar(cx)).child(
+                    v_flex()
+                        .flex_1()
+                        .h_full()
+                        .min_w_0()
+                        .child(div().flex_1().min_h_0().children(self.active_page()))
+                        .child(self.bottom_bar(cx)),
+                ),
             )
     }
 }

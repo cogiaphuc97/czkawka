@@ -34,7 +34,12 @@ fn main() {
         {
             shell.select_tab(*tab);
         }
-        let window_options = window_options_from_environment().unwrap_or_default();
+        // The app draws its own title bar, so the window asks for no system bar: WSLg draws none
+        // on Wayland, and then the window could not be moved.
+        let window_options = WindowOptions {
+            window_decorations: Some(gpui_kit::WindowDecorations::Client),
+            ..window_options_from_environment().unwrap_or_else(gpui_kit::component::TitleBar::window_options)
+        };
         open_window(window_options, cx, |window, cx| {
             window.set_rem_size(px(czkawka_gpui::theme::REM_SIZE));
             if base_settings.dark_theme {
@@ -81,6 +86,6 @@ fn window_options_from_environment() -> Option<WindowOptions> {
     };
     Some(WindowOptions {
         window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-        ..WindowOptions::default()
+        ..gpui_kit::component::TitleBar::window_options()
     })
 }
