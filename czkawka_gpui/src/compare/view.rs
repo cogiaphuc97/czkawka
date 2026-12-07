@@ -9,10 +9,9 @@ use std::sync::Arc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::gpui::prelude::FluentBuilder as _;
-use gpui_kit::rems;
 use gpui_kit::{
     App, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, RenderImage, Styled as _,
-    StyledImage as _, Window, canvas, div, img, px,
+    StyledImage as _, Window, canvas, div, img, px, rems,
 };
 
 use super::logic::{Divider, Groups, Mode, Pixel, compose};

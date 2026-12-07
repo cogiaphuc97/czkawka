@@ -16,12 +16,11 @@ use super::tool_bar::bars;
 #[cfg(feature = "audio")]
 use crate::audio::Transport;
 use crate::columns::{self, ColumnSpec};
-use crate::dialogs;
-use crate::flk;
 use crate::rows::PlainRow;
 use crate::scan::ScanOutcome;
 use crate::sort::Order;
 use crate::tabs::ActiveTab;
+use crate::{dialogs, flk};
 
 /// What the user is asked to confirm: removing the ticked files for good, or to the trash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -13,15 +13,16 @@ mod tests;
 #[cfg(test)]
 mod tests_rules;
 
-use gpui_kit::{App, Window};
 use std::path::PathBuf;
+
+use frame::Frame;
+use gpui_kit::{App, Window};
+use rules::{Rule, rules};
 
 use crate::flk;
 use crate::shell::tool_actions::run_action;
 use crate::shell::tool_view::{Removal, ToolView};
 use crate::sort::Order;
-use frame::Frame;
-use rules::{Rule, rules};
 
 /// What a dialog button asks the tool view to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

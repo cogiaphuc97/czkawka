@@ -1,9 +1,5 @@
 //! Combo box items, the base settings of the window and the saved state of the custom select dialog.
 
-use super::model::{
-    default_manual_application_scale, default_preset_names, default_use_manual_application_scale, default_window_height, default_window_width, detect_language, ttrue,
-};
-
 use czkawka_core::common::model::{CheckingMethod, HashType};
 use czkawka_core::re_exported::HashAlg;
 use czkawka_core::tools::big_file::SearchMode;
@@ -12,6 +8,9 @@ use czkawka_core::tools::video_optimizer::{NoiseReductionMethod, VideoCodec, Vid
 use image::imageops::FilterType;
 use serde::{Deserialize, Serialize};
 
+use super::model::{
+    default_manual_application_scale, default_preset_names, default_use_manual_application_scale, default_window_height, default_window_width, detect_language, ttrue,
+};
 use crate::settings::combo_box::StringComboBoxItem;
 
 pub struct ComboBoxItems {

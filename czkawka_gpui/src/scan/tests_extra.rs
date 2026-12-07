@@ -1,8 +1,9 @@
 //! The exif remover, the video optimizer and the export of a result, on a tree of this run.
 
-use little_exif::exif_tag::ExifTag;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+use little_exif::exif_tag::ExifTag;
 
 use super::ScanOutcome;
 use super::extra_tools::{run_exif_remover, run_video_optimizer};

@@ -249,10 +249,11 @@ impl Chart {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     /// A tree for tests: two folders with files, like a small home directory.
     use czkawka_core::tools::disk_usage::category::FileCategory;
     use czkawka_core::tools::disk_usage::layout::Shape;
+
+    use super::*;
     pub(super) fn sample_tree() -> DiskTree {
         let videos = DiskNode::directory(
             "Videos",

@@ -1,14 +1,13 @@
 //! The shell window: a sidebar with one entry per tab, the view of the active tab,
 //! and a bottom bar with the scan progress and the Stop button.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use gpui_kit::component::button::Button;
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::progress::Progress as ProgressBar;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
-use std::time::Duration;
-
-use std::sync::Arc;
-
 use gpui_kit::{
     App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div,
     px,

@@ -3,16 +3,15 @@
 //! The sink comes from `rodio`; the view creates it from an output stream, so a machine without
 //! an output device reports an error and the view shows it.
 
+use std::fs::File;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::Arc;
-
-use std::fs::File;
-use std::io::BufReader;
-
-use rodio::Player;
 #[cfg(test)]
 use std::sync::Mutex;
+
+use rodio::Player;
 
 /// Reads and decodes a music file. A decoder that panics on a damaged file becomes an error.
 fn load(path: &Path) -> Result<rodio::Decoder<BufReader<File>>, String> {
@@ -139,8 +138,9 @@ impl Transport {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::sync::Mutex;
+
+    use super::*;
 
     fn wav(root: &Path, name: &str, value: i16) -> PathBuf {
         std::fs::create_dir_all(root).unwrap();

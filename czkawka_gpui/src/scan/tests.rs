@@ -1,9 +1,8 @@
 //! Tests of the duplicate search on a generated tree. Run with `cargo test -p czkawka_gpui`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::Mutex as StdMutex;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use czkawka_core::common::config_cache_path::set_config_cache_path;

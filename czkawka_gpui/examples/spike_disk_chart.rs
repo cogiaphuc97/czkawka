@@ -2,7 +2,8 @@
 // as GPUI images, side by side, for a small synthetic tree.
 // Run: cargo run -p czkawka_gpui --example spike_disk_chart -- 8
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 
 use czkawka_core::tools::disk_usage::category::FileCategory;
 use czkawka_core::tools::disk_usage::layout::{Layout, LayoutKind, LayoutOptions};

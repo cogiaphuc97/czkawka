@@ -1,10 +1,3 @@
-use super::consts::{
-    DEFAULT_BIGGEST_FILES, DEFAULT_HASH_SIZE, DEFAULT_IMAGE_SIMILARITY, DEFAULT_MAXIMUM_DIFFERENCE_VALUE, DEFAULT_MAXIMUM_SIZE_KB, DEFAULT_MINIMAL_FRAGMENT_DURATION_VALUE,
-    DEFAULT_MINIMUM_CACHE_SIZE, DEFAULT_MINIMUM_PREHASH_CACHE_SIZE, DEFAULT_MINIMUM_SIZE_KB, DEFAULT_VIDEO_SIMILARITY, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
-    PRESET_NAME_RESERVED, PRESET_NUMBER,
-};
-use crate::i18n::find_the_closest_language_idx_to_system;
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
@@ -18,7 +11,14 @@ use czkawka_core::tools::similar_videos::{
 };
 use czkawka_core::tools::temporary::DEFAULT_TEMP_EXTENSIONS_STR;
 use home::home_dir;
+use serde::{Deserialize, Serialize};
 
+use super::consts::{
+    DEFAULT_BIGGEST_FILES, DEFAULT_HASH_SIZE, DEFAULT_IMAGE_SIMILARITY, DEFAULT_MAXIMUM_DIFFERENCE_VALUE, DEFAULT_MAXIMUM_SIZE_KB, DEFAULT_MINIMAL_FRAGMENT_DURATION_VALUE,
+    DEFAULT_MINIMUM_CACHE_SIZE, DEFAULT_MINIMUM_PREHASH_CACHE_SIZE, DEFAULT_MINIMUM_SIZE_KB, DEFAULT_VIDEO_SIMILARITY, DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH,
+    PRESET_NAME_RESERVED, PRESET_NUMBER,
+};
+use crate::i18n::find_the_closest_language_idx_to_system;
 use crate::settings::disk_usage::DiskUsageSettings;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

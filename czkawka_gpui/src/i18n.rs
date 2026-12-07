@@ -3,11 +3,10 @@
 //! The crate ships the same translation files as Krokiet, one `czkawka_gpui.ftl` per language, so both
 //! frontends share one set of keys and the Crowdin workflow. English is the fallback language.
 
+use czkawka_core::localizer_core;
 use i18n_embed::fluent::{FluentLanguageLoader, fluent_language_loader};
 use i18n_embed::{DefaultLocalizer, DesktopLanguageRequester, LanguageLoader, Localizer};
 use rust_embed::RustEmbed;
-
-use czkawka_core::localizer_core;
 
 #[derive(RustEmbed)]
 #[folder = "i18n/"]

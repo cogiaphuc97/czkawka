@@ -2,8 +2,7 @@
 //! Run with `cargo test -p czkawka_gpui`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::Mutex as StdMutex;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use crate::scan::{ScanData, ScanOutcome, media_tools};

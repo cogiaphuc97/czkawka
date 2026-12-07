@@ -3,9 +3,8 @@
 
 use std::rc::Rc;
 
-use gpui_kit::App;
-use gpui_kit::SharedString;
 use gpui_kit::component::{Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
+use gpui_kit::{App, SharedString};
 
 use crate::fonts;
 

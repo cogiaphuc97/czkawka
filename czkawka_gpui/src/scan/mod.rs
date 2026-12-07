@@ -20,9 +20,8 @@ mod tests_media;
 #[cfg(test)]
 pub mod tests_support;
 
-use std::sync::Arc;
-use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex as StdMutex};
 
 use crossbeam_channel::{Receiver, Sender};
 use czkawka_core::common::progress_data::ProgressData;

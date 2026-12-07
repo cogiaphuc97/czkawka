@@ -4,15 +4,11 @@
 // thread; the UI thread only references them.
 // Run: cargo run -p czkawka_gpui --example spike_table --release
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use gpui_kit::component::{
-    Sizable as _, Size, h_flex,
-    table::{Column, DataTable, TableDelegate, TableState},
-};
+use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
+use gpui_kit::component::{Sizable as _, Size, h_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, RenderImage, Styled as _, Window, WindowOptions, application, div, img, open_window, px,
 };

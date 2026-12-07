@@ -4,6 +4,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
+use czkawka_core::tools::disk_usage::layout::LayoutKind;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
 use gpui_kit::{
@@ -16,7 +17,6 @@ use crate::disk_usage::{RenderSettings, render_chart};
 use crate::flk;
 use crate::scan::ScanOutcome;
 use crate::shell::thumbnails::render_image;
-use czkawka_core::tools::disk_usage::layout::LayoutKind;
 
 /// Where the chart area is on screen, in window pixels: left, top, width, height.
 #[derive(Clone, Copy, Default, PartialEq)]

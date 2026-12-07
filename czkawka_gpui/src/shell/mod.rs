@@ -1,9 +1,8 @@
 //! State of the application shell: the active tab, whether a scan runs, the flag that stops it,
 //! and the progress shown. It holds no UI types, so its rules are tested without a window.
 
-use std::sync::Arc;
-use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex as StdMutex};
 
 use crate::scan::{ScanData, ScanHandle, ScanOutcome, supports};
 use crate::settings::model::SettingsCustom;
@@ -207,8 +206,9 @@ pub mod view;
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use czkawka_core::common::progress_data::{ProgressData, ToolStage};
+
+    use super::*;
 
     #[test]
     fn stop_sets_the_flag_the_running_scan_reads() {
