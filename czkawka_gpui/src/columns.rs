@@ -131,7 +131,7 @@ pub fn columns(tab: ActiveTab) -> Vec<ColumnSpec> {
         }
         ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage => Vec::new(),
     };
-    let mut all = vec![text("column_selection", 40.)];
+    let mut all = vec![text("column_selection", 64.)];
     all.extend(rest);
     all
 }

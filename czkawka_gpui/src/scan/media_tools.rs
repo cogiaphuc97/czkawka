@@ -280,22 +280,6 @@ pub fn run_similar_videos(sd: &ScanData) -> ScanOutcome {
     }
 }
 
-/// Runs a tool on a worker thread and returns where its outcome will arrive.
-macro_rules! spawn_media_tool {
-    ($spawn:ident, $run:path) => {
-        pub fn $spawn(sd: ScanData) -> crossbeam_channel::Receiver<ScanOutcome> {
-            let (sender, receiver) = crossbeam_channel::bounded(1);
-            std::thread::Builder::new()
-                .stack_size(czkawka_core::common::consts::DEFAULT_THREAD_SIZE)
-                .spawn(move || {
-                    let _ = sender.send($run(&sd));
-                })
-                .expect("A scan thread could not be started, so nothing can be searched");
-            receiver
-        }
-    };
-}
-
-spawn_media_tool!(spawn_similar_images, run_similar_images);
-spawn_media_tool!(spawn_similar_videos, run_similar_videos);
-spawn_media_tool!(spawn_same_music, run_same_music);
+crate::scan::spawn_tool!(spawn_similar_images, run_similar_images);
+crate::scan::spawn_tool!(spawn_similar_videos, run_similar_videos);
+crate::scan::spawn_tool!(spawn_same_music, run_same_music);

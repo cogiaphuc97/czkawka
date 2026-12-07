@@ -260,21 +260,5 @@ pub fn run_video_optimizer(sd: &ScanData) -> ScanOutcome {
     }
 }
 
-/// Runs a tool on a worker thread and returns where its outcome will arrive.
-macro_rules! spawn_tool {
-    ($spawn:ident, $run:path) => {
-        pub fn $spawn(sd: ScanData) -> crossbeam_channel::Receiver<ScanOutcome> {
-            let (sender, receiver) = crossbeam_channel::bounded(1);
-            std::thread::Builder::new()
-                .stack_size(czkawka_core::common::consts::DEFAULT_THREAD_SIZE)
-                .spawn(move || {
-                    let _ = sender.send($run(&sd));
-                })
-                .expect("A scan thread could not be started, so nothing can be searched");
-            receiver
-        }
-    };
-}
-
-spawn_tool!(spawn_exif_remover, run_exif_remover);
-spawn_tool!(spawn_video_optimizer, run_video_optimizer);
+crate::scan::spawn_tool!(spawn_exif_remover, run_exif_remover);
+crate::scan::spawn_tool!(spawn_video_optimizer, run_video_optimizer);

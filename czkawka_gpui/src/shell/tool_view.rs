@@ -259,10 +259,7 @@ impl TableDelegate for ToolDelegate {
             ColumnSort::Descending => Order::Descending,
             ColumnSort::Default => return,
         };
-        // The kit cycles descending, ascending, none; the rows stay as they are for "none".
-        if sort == ColumnSort::Default {
-            return;
-        }
+        // The kit cycles descending, ascending, none; for "none" the rows stay as they are.
         let results = Results::with_rows(Rc::clone(&self.rows));
         // Column 0 is the selection; the text columns count from 1 without the selection column.
         let sort_column = col_ix + 1 - columns::text_offset(self.tab);

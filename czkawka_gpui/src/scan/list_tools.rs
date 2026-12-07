@@ -350,27 +350,11 @@ pub fn run_bad_names(sd: &ScanData) -> ScanOutcome {
     outcome(ActiveTab::BadNames, &tool, rows, summary, info.number_of_files_with_bad_names)
 }
 
-/// Runs a tool on a worker thread and returns where its outcome will arrive.
-macro_rules! spawn_list_tool {
-    ($spawn:ident, $run:path) => {
-        pub fn $spawn(sd: ScanData) -> crossbeam_channel::Receiver<ScanOutcome> {
-            let (sender, receiver) = crossbeam_channel::bounded(1);
-            std::thread::Builder::new()
-                .stack_size(czkawka_core::common::consts::DEFAULT_THREAD_SIZE)
-                .spawn(move || {
-                    let _ = sender.send($run(&sd));
-                })
-                .expect("A scan thread could not be started, so nothing can be searched");
-            receiver
-        }
-    };
-}
-
-spawn_list_tool!(spawn_empty_folders, run_empty_folders);
-spawn_list_tool!(spawn_empty_files, run_empty_files);
-spawn_list_tool!(spawn_big_files, run_big_files);
-spawn_list_tool!(spawn_temporary_files, run_temporary_files);
-spawn_list_tool!(spawn_invalid_symlinks, run_invalid_symlinks);
-spawn_list_tool!(spawn_broken_files, run_broken_files);
-spawn_list_tool!(spawn_bad_extensions, run_bad_extensions);
-spawn_list_tool!(spawn_bad_names, run_bad_names);
+crate::scan::spawn_tool!(spawn_empty_folders, run_empty_folders);
+crate::scan::spawn_tool!(spawn_empty_files, run_empty_files);
+crate::scan::spawn_tool!(spawn_big_files, run_big_files);
+crate::scan::spawn_tool!(spawn_temporary_files, run_temporary_files);
+crate::scan::spawn_tool!(spawn_invalid_symlinks, run_invalid_symlinks);
+crate::scan::spawn_tool!(spawn_broken_files, run_broken_files);
+crate::scan::spawn_tool!(spawn_bad_extensions, run_bad_extensions);
+crate::scan::spawn_tool!(spawn_bad_names, run_bad_names);

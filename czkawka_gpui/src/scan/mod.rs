@@ -96,6 +96,23 @@ pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
     Some(ScanHandle { tab, outcome, progress })
 }
 
+/// Runs a tool on a worker thread and returns where its outcome will arrive.
+macro_rules! spawn_tool {
+    ($spawn:ident, $run:path) => {
+        pub fn $spawn(sd: ScanData) -> crossbeam_channel::Receiver<ScanOutcome> {
+            let (sender, receiver) = crossbeam_channel::bounded(1);
+            std::thread::Builder::new()
+                .stack_size(czkawka_core::common::consts::DEFAULT_THREAD_SIZE)
+                .spawn(move || {
+                    let _ = sender.send($run(&sd));
+                })
+                .expect("A scan thread could not be started, so nothing can be searched");
+            receiver
+        }
+    };
+}
+pub(crate) use spawn_tool;
+
 pub struct ScanData {
     pub progress_sender: Sender<ProgressData>,
     /// The other end of the progress channel. The core sends progress from its own thread, so this
