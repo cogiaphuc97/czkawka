@@ -7,6 +7,8 @@ use gpui_kit::component::progress::Progress as ProgressBar;
 use gpui_kit::component::{ActiveTheme as _, Icon, h_flex, v_flex};
 use std::time::Duration;
 
+use std::sync::Arc;
+
 use gpui_kit::{
     App, AppContext as _, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div,
     px,
@@ -14,7 +16,7 @@ use gpui_kit::{
 
 use super::disk_view::DiskView;
 use super::tool_view::ToolView;
-use super::{ScanPoll, Shell, tab_icon, tab_title};
+use super::{ScanPoll, Shell, ToolContext, tab_icon, tab_title};
 use crate::columns::table_columns;
 use crate::flk;
 use crate::scan::ScanHandle;
@@ -82,7 +84,17 @@ impl ShellView {
                 let page = if *tab == ActiveTab::DiskUsage {
                     Page::Disk(cx.new(|_| DiskView::new(dark)))
                 } else if table_columns(*tab).is_some() {
-                    Page::Tool(cx.new(|cx| ToolView::new(*tab, window, cx)))
+                    Page::Tool(cx.new(|cx| {
+                        ToolView::new(
+                            *tab,
+                            ToolContext {
+                                settings: shell.settings.clone(),
+                                shared_models: Arc::clone(&shell.shared_models),
+                            },
+                            window,
+                            cx,
+                        )
+                    }))
                 } else {
                     Page::Placeholder(cx.new(|_| TabView { tab: *tab }))
                 };

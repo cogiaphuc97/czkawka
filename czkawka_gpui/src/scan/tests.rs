@@ -40,7 +40,7 @@ pub(super) fn set_config_path_once() {
 }
 
 /// Scans share the core's cache folder, so only one test tree is scanned at a time.
-static SCAN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static SCAN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn remove_tree(root: &Path) {
     let _ = std::fs::remove_dir_all(root);
@@ -65,7 +65,7 @@ fn write_tree(root: &Path) {
     }
 }
 
-fn scan_data(_root: &Path, settings: SettingsCustom) -> ScanData {
+pub(super) fn scan_data(_root: &Path, settings: SettingsCustom) -> ScanData {
     let (progress_sender, progress_receiver) = crossbeam_channel::unbounded();
     ScanData {
         progress_sender,
@@ -76,7 +76,7 @@ fn scan_data(_root: &Path, settings: SettingsCustom) -> ScanData {
     }
 }
 
-fn settings_for(root: &Path) -> SettingsCustom {
+pub(super) fn settings_for(root: &Path) -> SettingsCustom {
     SettingsCustom {
         included_paths: vec![root.to_path_buf()],
         included_paths_referenced: Vec::new(),

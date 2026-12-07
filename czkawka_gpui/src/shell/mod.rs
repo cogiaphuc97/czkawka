@@ -26,6 +26,13 @@ impl Progress {
     }
 }
 
+/// What a tool view needs beside its tab: the settings and the tools of the last scans.
+#[derive(Clone)]
+pub struct ToolContext {
+    pub settings: SettingsCustom,
+    pub shared_models: Arc<StdMutex<SharedModels>>,
+}
+
 pub struct Shell {
     pub active_tab: ActiveTab,
     pub settings: SettingsCustom,
@@ -193,6 +200,8 @@ pub fn tab_icon(tab: ActiveTab) -> &'static str {
 pub mod disk_view;
 pub mod results;
 pub mod thumbnails;
+pub mod tool_actions;
+pub mod tool_bar;
 pub mod tool_view;
 pub mod view;
 

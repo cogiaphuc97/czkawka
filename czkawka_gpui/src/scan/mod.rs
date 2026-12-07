@@ -4,11 +4,14 @@
 //! over a channel; the UI drains that channel on its own thread.
 
 pub mod duplicate;
+pub mod extra_tools;
 pub mod list_tools;
 pub mod media_tools;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_extra;
 #[cfg(test)]
 mod tests_list;
 #[cfg(test)]
@@ -51,7 +54,7 @@ pub fn supports(tab: ActiveTab) -> bool {
 mod table_tabs {
     use crate::tabs::ActiveTab;
 
-    pub const LIST_TOOLS: [ActiveTab; 13] = [
+    pub const LIST_TOOLS: [ActiveTab; 15] = [
         ActiveTab::DuplicateFiles,
         ActiveTab::EmptyFolders,
         ActiveTab::EmptyFiles,
@@ -64,6 +67,8 @@ mod table_tabs {
         ActiveTab::SimilarImages,
         ActiveTab::SimilarVideos,
         ActiveTab::SimilarMusic,
+        ActiveTab::ExifRemover,
+        ActiveTab::VideoOptimizer,
         ActiveTab::DiskUsage,
     ];
 }
@@ -84,6 +89,8 @@ pub fn spawn(tab: ActiveTab, data: ScanData) -> Option<ScanHandle> {
         ActiveTab::SimilarImages => media_tools::spawn_similar_images(data),
         ActiveTab::SimilarVideos => media_tools::spawn_similar_videos(data),
         ActiveTab::SimilarMusic => media_tools::spawn_same_music(data),
+        ActiveTab::ExifRemover => extra_tools::spawn_exif_remover(data),
+        ActiveTab::VideoOptimizer => extra_tools::spawn_video_optimizer(data),
         ActiveTab::DiskUsage => crate::disk_usage::scan::spawn(data),
         _ => return None,
     };

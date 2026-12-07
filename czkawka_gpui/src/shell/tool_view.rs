@@ -2,21 +2,21 @@
 //! table with a selection column, sortable headers and one row per file.
 
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, div, px};
 
+use super::ToolContext;
 use super::results::{Results, SharedRows};
 use super::thumbnails::{Thumbnails, decode};
+use super::tool_bar::bars;
 #[cfg(feature = "audio")]
 use crate::audio::Transport;
 use crate::columns::{self, ColumnSpec};
-use crate::file_actions::delete::remove_files;
+use crate::dialogs;
 use crate::flk;
 use crate::rows::PlainRow;
 use crate::scan::ScanOutcome;
@@ -33,18 +33,20 @@ pub enum Removal {
 pub struct ToolView {
     pub tab: ActiveTab,
     pub results: Results,
+    /// The settings and the tools of the last scans.
+    pub context: ToolContext,
     table: Entity<TableState<ToolDelegate>>,
-    /// Set while the view asks whether to remove the ticked files.
-    confirming: Option<Removal>,
+    /// A popup a headless screenshot run asks for; it opens once the view is drawn.
+    pending: Option<crate::dialogs::Popup>,
     /// The image comparison, while it is open instead of the table.
-    compare: Option<Entity<crate::compare::view::CompareView>>,
+    pub(crate) compare: Option<Entity<crate::compare::view::CompareView>>,
     /// Plays the ticked music file; created on the first Play.
     #[cfg(feature = "audio")]
     audio: Transport,
 }
 
 impl ToolView {
-    pub fn new(tab: ActiveTab, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(tab: ActiveTab, context: ToolContext, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let specs = columns::table_columns(tab).unwrap_or_else(|| panic!("{tab:?} has no table"));
         let results = Results::default();
         let rows = Rc::clone(&results.rows);
@@ -60,8 +62,9 @@ impl ToolView {
         Self {
             tab,
             results,
+            context,
             table,
-            confirming: None,
+            pending: std::env::var_os("CZKAWKA_GPUI_DIALOG").and_then(|name| name.to_str().and_then(crate::dialogs::Popup::from_name)),
             compare: None,
             #[cfg(feature = "audio")]
             audio: Transport::open(),
@@ -75,7 +78,6 @@ impl ToolView {
             table.delegate_mut().rows = Rc::clone(&self.results.rows);
             table.refresh(cx);
         });
-        self.confirming = None;
         self.compare = None;
         // A headless screenshot run cannot click Compare; it asks with this variable.
         if std::env::var_os("CZKAWKA_GPUI_COMPARE").is_some() {
@@ -84,7 +86,7 @@ impl ToolView {
     }
 
     /// Opens the image comparison on the first group of the results.
-    fn open_compare(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_compare(&mut self, cx: &mut Context<Self>) {
         let rows = self.rows();
         let groups = crate::compare::logic::Groups::from_rows(self.tab, &rows);
         if groups.position().1 == 0 {
@@ -116,40 +118,17 @@ impl ToolView {
         cx.notify();
     }
 
-    fn set_all(&self, checked: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_all(&self, checked: bool, cx: &mut Context<Self>) {
         self.results.set_all(checked);
         cx.notify();
     }
 
-    /// Asks whether to remove the ticked files, or explains that none is ticked.
-    fn ask_removal(&mut self, removal: Removal, cx: &mut Context<Self>) {
-        let count = self.results.checked_count();
-        if count == 0 {
-            self.results.notice = flk!("rust_no_files_deleted");
-        } else {
-            self.confirming = Some(removal);
-        }
-        cx.notify();
+    /// Draws the table again after its rows changed.
+    pub(crate) fn refresh_table(&self, cx: &mut Context<Self>) {
+        self.table.update(cx, |table, cx| table.refresh(cx));
     }
 
-    /// Removes the ticked files on a worker thread and reports what was done.
-    fn confirm_removal(&mut self, cx: &Context<Self>) {
-        let Some(removal) = self.confirming.take() else {
-            return;
-        };
-        let paths = self.results.checked_paths(self.tab);
-        let to_trash = removal == Removal::Trash;
-        cx.spawn(async move |this, cx| {
-            let stop_flag = Arc::new(AtomicBool::new(false));
-            let removal = cx.background_executor().spawn(async move { remove_files(&paths, to_trash, false, &stop_flag) }).await;
-            if let Err(error) = this.update(cx, |view, cx| view.removal_finished(&removal, cx)) {
-                log::warn!("The removal report was dropped because the tool view is gone: {error}");
-            }
-        })
-        .detach();
-    }
-
-    fn removal_finished(&mut self, removal: &crate::file_actions::delete::Removal, cx: &mut Context<Self>) {
+    pub(crate) fn removal_finished(&mut self, removal: &crate::file_actions::delete::Removal, cx: &mut Context<Self>) {
         let deleted = removal.removed.len();
         let failed = removal.failed.len();
         let total = deleted + failed;
@@ -180,7 +159,7 @@ impl ToolView {
 
     /// The Play and Stop buttons of the music tool.
     #[cfg(feature = "audio")]
-    fn play_buttons(&self, cx: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+    pub(crate) fn play_buttons(&self, cx: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
         if self.tab != ActiveTab::SimilarMusic {
             return Vec::new();
         }
@@ -196,69 +175,8 @@ impl ToolView {
 
     /// No Play button: this build has no audio output.
     #[cfg(not(feature = "audio"))]
-    fn play_buttons(&self, _: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+    pub(crate) fn play_buttons(&self, _: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
         Vec::new()
-    }
-
-    fn toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
-        let mut bar = h_flex().w_full().flex_shrink_0().items_center().gap(px(8.)).px(px(12.)).py(px(8.));
-        match self.confirming {
-            Some(removal) => {
-                let count = self.results.checked_count();
-                let label = match removal {
-                    Removal::Delete => flk!("rust_delete_confirmation_number_simple", items = count),
-                    Removal::Trash => flk!("rust_trash_confirmation_number_simple", items = count),
-                };
-                bar = bar
-                    .child(div().child(label))
-                    .child(
-                        Button::new("confirm-removal")
-                            .danger()
-                            .label(flk!("ok_button"))
-                            .on_click(cx.listener(|view, _, _, cx| view.confirm_removal(cx))),
-                    )
-                    .child(Button::new("cancel-removal").label(flk!("cancel_button")).on_click(cx.listener(|view, _, _, cx| {
-                        view.confirming = None;
-                        cx.notify();
-                    })));
-            }
-            None => {
-                bar = bar
-                    .child(
-                        Button::new("select-all")
-                            .ghost()
-                            .label(flk!("selection_all"))
-                            .on_click(cx.listener(|view, _, _, cx| view.set_all(true, cx))),
-                    )
-                    .child(
-                        Button::new("deselect-all")
-                            .ghost()
-                            .label(flk!("selection_deselect_all"))
-                            .on_click(cx.listener(|view, _, _, cx| view.set_all(false, cx))),
-                    )
-                    .children(self.play_buttons(cx))
-                    .children((self.tab == ActiveTab::SimilarImages && self.compare.is_none()).then(|| {
-                        Button::new("compare")
-                            .ghost()
-                            .label(flk!("compare_button"))
-                            .on_click(cx.listener(|view, _, _, cx| view.open_compare(cx)))
-                            .into_any_element()
-                    }))
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("delete")
-                            .danger()
-                            .label(flk!("delete_button"))
-                            .on_click(cx.listener(|view, _, _, cx| view.ask_removal(Removal::Delete, cx))),
-                    )
-                    .child(
-                        Button::new("trash")
-                            .label(flk!("trash_button"))
-                            .on_click(cx.listener(|view, _, _, cx| view.ask_removal(Removal::Trash, cx))),
-                    );
-            }
-        }
-        bar
     }
 
     /// The sentence about the last scan, then the last notice, when there is one.
@@ -283,8 +201,15 @@ impl ToolView {
 }
 
 impl Render for ToolView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex().size_full().min_h_0().child(self.toolbar(cx)).child(self.status(cx)).child(match &self.compare {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A headless screenshot run asks for a popup with CZKAWKA_GPUI_DIALOG; it needs the table.
+        if !self.rows().is_empty()
+            && let Some(popup) = self.pending.take()
+        {
+            // The dialog is opened once this draw ended; a view cannot be read while it is drawn.
+            cx.defer_in(window, move |view, window, cx| dialogs::open_for(popup, String::new(), view, &cx.weak_entity(), window, cx));
+        }
+        v_flex().size_full().min_h_0().child(bars(self, cx)).child(self.status(cx)).child(match &self.compare {
             Some(compare) => div().flex_1().min_h_0().child(compare.clone()),
             None => div().flex_1().min_h_0().child(DataTable::new(&self.table).stripe(false)),
         })

@@ -115,7 +115,21 @@ pub fn columns(tab: ActiveTab) -> Vec<ColumnSpec> {
             wide("column_path"),
             text("column_modification_date", 170.),
         ],
-        ActiveTab::ExifRemover | ActiveTab::VideoOptimizer | ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage => Vec::new(),
+        ActiveTab::ExifRemover => vec![size, text("column_file_name", 260.), wide("column_path"), text("column_exif_tags", 320.), date],
+        ActiveTab::VideoOptimizer => {
+            vec![
+                size,
+                text("column_file_name", 240.),
+                wide("column_path"),
+                text("column_codec", 100.),
+                text("column_dimensions", 110.),
+                text("column_new_dimensions", 170.),
+                text("column_duration", 90.),
+                text("column_bitrate", 100.),
+                date,
+            ]
+        }
+        ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage => Vec::new(),
     };
     let mut all = vec![text("column_selection", 40.)];
     all.extend(rest);
@@ -191,7 +205,7 @@ mod tests {
     use super::*;
     use crate::common::{
         MAX_STR_DATA_BAD_EXTENSIONS, MAX_STR_DATA_BAD_NAMES, MAX_STR_DATA_BIG_FILES, MAX_STR_DATA_BROKEN_FILES, MAX_STR_DATA_DUPLICATE_FILES, MAX_STR_DATA_EMPTY_FILES,
-        MAX_STR_DATA_EMPTY_FOLDERS, MAX_STR_DATA_INVALID_SYMLINKS, MAX_STR_DATA_TEMPORARY_FILES,
+        MAX_STR_DATA_EMPTY_FOLDERS, MAX_STR_DATA_EXIF_REMOVER, MAX_STR_DATA_INVALID_SYMLINKS, MAX_STR_DATA_TEMPORARY_FILES, MAX_STR_DATA_VIDEO_OPTIMIZER,
     };
 
     fn strings(count: usize) -> PlainRow {
@@ -203,10 +217,7 @@ mod tests {
     fn every_listed_tool_has_a_table_and_the_others_do_not() {
         for tab in crate::tabs::ALL_TABS {
             let has_table = table_columns(tab).is_some();
-            let expected = !matches!(
-                tab,
-                ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage | ActiveTab::ExifRemover | ActiveTab::VideoOptimizer
-            );
+            let expected = !matches!(tab, ActiveTab::Settings | ActiveTab::About | ActiveTab::DiskUsage);
             assert_eq!(has_table, expected, "{tab:?}");
         }
     }
@@ -226,6 +237,9 @@ mod tests {
             (ActiveTab::SimilarImages, crate::common::MAX_STR_DATA_SIMILAR_IMAGES),
             (ActiveTab::SimilarVideos, crate::common::MAX_STR_DATA_SIMILAR_VIDEOS),
             (ActiveTab::SimilarMusic, crate::common::MAX_STR_DATA_SIMILAR_MUSIC),
+            // The exif table leaves out the two group columns and the video table its preview.
+            (ActiveTab::ExifRemover, MAX_STR_DATA_EXIF_REMOVER - 2),
+            (ActiveTab::VideoOptimizer, MAX_STR_DATA_VIDEO_OPTIMIZER - 1),
         ] {
             let thumbnails = usize::from(tab == ActiveTab::SimilarImages);
             assert_eq!(columns(tab).len(), string_columns + 1 + thumbnails, "{tab:?}");

@@ -103,6 +103,30 @@ impl SharedModels {
         }
     }
 
+    /// Whether a scan of the tab stored its tool, so its results can be saved.
+    #[must_use]
+    pub fn has_results(&self, active_tab: ActiveTab) -> bool {
+        let state = match active_tab {
+            ActiveTab::DuplicateFiles => self.shared_duplication_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::EmptyFolders => self.shared_empty_folders_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::EmptyFiles => self.shared_empty_files_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::TemporaryFiles => self.shared_temporary_files_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::BigFiles => self.shared_big_files_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::SimilarImages => self.shared_similar_images_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::SimilarVideos => self.shared_similar_videos_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::SimilarMusic => self.shared_same_music_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::InvalidSymlinks => self.shared_same_invalid_symlinks.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::BrokenFiles => self.shared_broken_files_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::BadExtensions => self.shared_bad_extensions_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::BadNames => self.shared_bad_names_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::ExifRemover => self.shared_exif_remover_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::VideoOptimizer => self.shared_video_optimizer_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::DiskUsage => self.shared_disk_usage_state.as_ref().map(|e| e.get_use_reference_folders()),
+            ActiveTab::Settings | ActiveTab::About => panic!("Cannot ask for results of settings or about tab"),
+        };
+        state.is_some()
+    }
+
     pub fn get_use_reference_folders(&self, active_tab: ActiveTab) -> bool {
         let used_reference_folder = match active_tab {
             ActiveTab::DuplicateFiles => self.shared_duplication_state.as_ref().map(|e| e.get_use_reference_folders()),

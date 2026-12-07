@@ -16,7 +16,14 @@ fn main() {
         gpui_kit::init(cx);
         czkawka_gpui::theme::install(cx);
         czkawka_gpui::settings::store::create_default_settings_files();
-        let base_settings = czkawka_gpui::settings::store::load_base_settings();
+        let mut base_settings = czkawka_gpui::settings::store::load_base_settings();
+        // A headless screenshot run chooses the theme with CZKAWKA_GPUI_DARK=1 or =0; without it
+        // the saved setting decides.
+        match std::env::var("CZKAWKA_GPUI_DARK").as_deref() {
+            Ok("0") => base_settings.dark_theme = false,
+            Ok(_) => base_settings.dark_theme = true,
+            Err(_) => {}
+        }
         let preset = czkawka_gpui::settings::store::load_preset(0);
         let preset = settings_for_screenshot_run(preset);
         let mut shell = czkawka_gpui::shell::Shell::new(preset);

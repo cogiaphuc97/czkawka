@@ -2327,6 +2327,7 @@ dependencies = [
  "i18n-embed",
  "i18n-embed-fl",
  "image",
+ "little_exif",
  "log",
  "num_enum",
  "rayon",
