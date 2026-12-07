@@ -108,7 +108,7 @@ impl ShellView {
             poll_interval,
         };
         // A headless screenshot run cannot click; it asks for the scan with this variable.
-        if std::env::var_os("CZKAWKA_GPUI_AUTO_SCAN").is_some() {
+        if crate::screenshot_var("CZKAWKA_GPUI_AUTO_SCAN").is_some() {
             cx.defer_in(window, |_, window, cx| Self::start_scan_after_layout(window, cx));
         }
         view
@@ -254,6 +254,7 @@ impl ShellView {
             .w_full()
             .flex_shrink_0()
             .items_center()
+            .min_w_0()
             .px(px(12.))
             .gap(px(8.))
             .border_t_1()
@@ -267,8 +268,9 @@ impl ShellView {
                 progress.step_name.clone()
             };
             bar = bar
-                .child(ProgressBar::new("scan-progress").value(progress.fraction()).w(px(240.)))
-                .child(div().text_size(px(12.)).text_color(cx.theme().muted_foreground).child(text))
+                // A narrow window shares the little room left of the Stop button between the bar and the text.
+                .child(ProgressBar::new("scan-progress").value(progress.fraction()).flex_1().max_w(px(240.)))
+                .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).text_color(cx.theme().muted_foreground).child(text))
                 .child(Button::new("stop-scan").label(flk!("stop_button")).on_click(cx.listener(|view, _, _, cx| {
                     view.shell.request_stop();
                     cx.notify();

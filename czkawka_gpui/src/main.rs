@@ -19,7 +19,7 @@ fn main() {
         let mut base_settings = czkawka_gpui::settings::store::load_base_settings();
         // A headless screenshot run chooses the theme with CZKAWKA_GPUI_DARK=1 or =0; without it
         // the saved setting decides.
-        match std::env::var("CZKAWKA_GPUI_DARK").as_deref() {
+        match czkawka_gpui::screenshot_value("CZKAWKA_GPUI_DARK").as_deref() {
             Ok("0") => base_settings.dark_theme = false,
             Ok(_) => base_settings.dark_theme = true,
             Err(_) => {}
@@ -29,7 +29,7 @@ fn main() {
         let mut shell = czkawka_gpui::shell::Shell::new(preset);
         // A headless screenshot run names the tab to open with its title key, like
         // CZKAWKA_GPUI_TAB=tool_bad_names.
-        if let Ok(key) = std::env::var("CZKAWKA_GPUI_TAB")
+        if let Ok(key) = czkawka_gpui::screenshot_value("CZKAWKA_GPUI_TAB")
             && let Some(tab) = czkawka_gpui::tabs::ALL_TABS.iter().find(|tab| czkawka_gpui::shell::tab_title_key(**tab) == key)
         {
             shell.select_tab(*tab);
@@ -59,7 +59,7 @@ fn main() {
 /// `CZKAWKA_GPUI_SCAN_PATH=<folder>` replaces the folders to scan with one folder. Used by
 /// headless screenshot runs, which cannot type a path into the settings.
 fn settings_for_screenshot_run(mut settings: czkawka_gpui::settings::model::SettingsCustom) -> czkawka_gpui::settings::model::SettingsCustom {
-    if let Ok(path) = std::env::var("CZKAWKA_GPUI_SCAN_PATH")
+    if let Ok(path) = czkawka_gpui::screenshot_value("CZKAWKA_GPUI_SCAN_PATH")
         && !path.is_empty()
     {
         settings.included_paths = vec![std::path::PathBuf::from(path)];
@@ -69,7 +69,7 @@ fn settings_for_screenshot_run(mut settings: czkawka_gpui::settings::model::Sett
 
 /// `CZKAWKA_GPUI_WINDOW=<width>x<height>` sets the window size; used by headless screenshot runs.
 fn window_options_from_environment() -> Option<WindowOptions> {
-    let value = std::env::var("CZKAWKA_GPUI_WINDOW").ok()?;
+    let value = czkawka_gpui::screenshot_value("CZKAWKA_GPUI_WINDOW").ok()?;
     let (width, height) = value.split_once('x')?;
     let size = gpui_kit::Size {
         width: px(width.parse().ok()?),

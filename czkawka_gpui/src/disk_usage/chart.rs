@@ -91,7 +91,7 @@ impl Chart {
             return Err(critical);
         }
         // A headless screenshot run asks for the sunburst with CZKAWKA_GPUI_SUNBURST=1.
-        let sunburst = disk.sunburst || std::env::var_os("CZKAWKA_GPUI_SUNBURST").is_some();
+        let sunburst = disk.sunburst || crate::screenshot_var("CZKAWKA_GPUI_SUNBURST").is_some();
         let kind = if sunburst { LayoutKind::Sunburst } else { LayoutKind::Treemap };
         sd.shared_models.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).shared_disk_usage_state = Some(tool);
         let tree = sd

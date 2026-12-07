@@ -63,7 +63,7 @@ impl ToolView {
             results,
             context,
             table,
-            pending: std::env::var_os("CZKAWKA_GPUI_DIALOG").and_then(|name| name.to_str().and_then(crate::dialogs::Popup::from_name)),
+            pending: crate::screenshot_var("CZKAWKA_GPUI_DIALOG").and_then(|name| name.to_str().and_then(crate::dialogs::Popup::from_name)),
             compare: None,
             #[cfg(feature = "audio")]
             audio: Transport::open(),
@@ -79,7 +79,7 @@ impl ToolView {
         });
         self.compare = None;
         // A headless screenshot run cannot click Compare; it asks with this variable.
-        if std::env::var_os("CZKAWKA_GPUI_COMPARE").is_some() {
+        if crate::screenshot_var("CZKAWKA_GPUI_COMPARE").is_some() {
             self.open_compare(cx);
         }
     }

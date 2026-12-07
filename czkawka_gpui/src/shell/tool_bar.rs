@@ -73,6 +73,8 @@ pub fn bars(view: &ToolView, cx: &Context<ToolView>) -> impl IntoElement {
     };
     let top = h_flex()
         .w_full()
+        .min_w_0()
+        .flex_wrap()
         .flex_shrink_0()
         .items_center()
         .gap(px(8.))

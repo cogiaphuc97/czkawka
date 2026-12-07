@@ -97,7 +97,7 @@ mod tests {
     fn the_english_file_defines_the_tested_keys() {
         let english = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/i18n/en/czkawka_gpui.ftl")).unwrap_or_default();
         for key in KEYS {
-            assert!(english.contains(&format!("{key} =")), "key {key} is not in i18n/en/krokiet.ftl");
+            assert!(english.contains(&format!("{key} =")), "key {key} is not in i18n/en/czkawka_gpui.ftl");
         }
     }
 

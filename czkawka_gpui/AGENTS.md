@@ -21,7 +21,7 @@ configuration.
 - Design tokens live in `src/theme.rs`: Inter font, Lucide icons, the kit
   spacing scale. Do not hard-code colors, font sizes or paddings elsewhere.
 - Icons come from the Lucide set bundled with GPUI Kit. Add an SVG under
-  `assets/icons/` only when no Lucide icon fits.
+  `assets/` only when no Lucide icon fits.
 - No network access. The application must stay offline, as the project README
   promises.
 - Keep the crate buildable with `--no-default-features` variants when features
@@ -41,7 +41,7 @@ czkawka_gpui/
     ├── main.rs         # Entry point: fonts, assets, theme, window
     ├── fonts.rs        # Registers the bundled font with the text system
     ├── theme.rs        # Light and dark theme tokens
-    └── app.rs          # Root view
+    └── shell/          # Shell view, one view per tool, the dialogs
 ```
 
 ---
