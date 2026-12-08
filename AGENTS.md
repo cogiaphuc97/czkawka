@@ -36,7 +36,7 @@ Never edit `Changelog.md` automatically. It is maintained by hand by the author;
 ## Rust Style
 
 Applies to every Rust crate in the workspace (`czkawka_core`, `czkawka_cli`,
-`krokiet`, `cedinia`). Program-specific deviations or elaborations live in that program's own
+`krokiet`, `cedinia`, `czkawka_gpui`). Program-specific deviations or elaborations live in that program's own
 `AGENTS.md`.
 
 **Formatting & lints**
@@ -180,6 +180,7 @@ czkawka/
 ├── czkawka_cli/    # Command-line interface
 ├── krokiet/        # Primary desktop GUI – Slint-based
 ├── cedinia/        # Android / mobile GUI – Slint-based
+├── czkawka_gpui/   # Desktop GUI built on GPUI Kit – Rust only, no markup
 └── misc/           # Scripts: AI translation, validation, benchmarks, CI helpers
 ```
 
